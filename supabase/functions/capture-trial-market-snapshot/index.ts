@@ -15,19 +15,45 @@
  */
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { classifyStudy } from "./classify.ts";
 
+// Registry intervention searches, grouped by the nine PFM modality records.
+// Broad terms ("cell therapy", "monoclonal antibody") give recall; named
+// agents and mechanisms catch trials that never use the generic phrase.
+// Precision comes from classifyStudy(), not from the search terms.
 const QUERIES = [
-  "gene therapy", "genetic therapy", "CAR T-cell", "T-cell receptor therapy",
-  "NK cell therapy", "tumor infiltrating lymphocyte", "cell therapy",
-  "induced pluripotent stem cell", "regenerative medicine",
-  "radiopharmaceutical", "radioligand therapy", "antibody drug conjugate",
-  "checkpoint inhibitor", "bispecific antibody", "monoclonal antibody",
-  "small molecule targeted therapy", "biosimilar", "antisense oligonucleotide",
-  "small interfering RNA", "therapeutic peptide",
+  // Cell therapy (CAR-T, TCR-T, CAR-NK)
+  "cell therapy", "CAR T-cell", "CAR-NK", "T-cell receptor therapy", "NK cell therapy",
+  "tumor infiltrating lymphocyte", "induced pluripotent stem cell", "regenerative medicine",
+  // AAV and viral vector gene therapy, gene editing, oncolytic viruses, tumor vaccines
+  "gene therapy", "genetic therapy", "adeno-associated virus", "lentiviral", "CRISPR",
+  "oncolytic virus", "cancer vaccine",
+  // Radiopharmaceuticals
+  "radiopharmaceutical", "radioligand therapy", "lutetium", "actinium",
+  // Checkpoint inhibitors and IO
+  "checkpoint inhibitor", "pembrolizumab", "nivolumab", "atezolizumab", "durvalumab",
+  "ipilimumab", "cemiplimab",
+  // Antibody-drug conjugates
+  "antibody drug conjugate", "vedotin", "deruxtecan", "govitecan",
+  // Monoclonal antibodies and large-molecule biologics
+  "bispecific antibody", "monoclonal antibody",
+  // Small molecule targeted therapy
+  "small molecule targeted therapy", "kinase inhibitor", "PARP inhibitor", "KRAS",
+  // Biosimilars
+  "biosimilar",
+  // Peptides and oligonucleotides
+  "antisense oligonucleotide", "small interfering RNA", "mRNA", "therapeutic peptide",
 ];
 const ACTIVE_STATUSES = "RECRUITING,ACTIVE_NOT_RECRUITING,ENROLLING_BY_INVITATION,NOT_YET_RECRUITING,COMPLETED";
-const FIELDS = "NCTId,BriefTitle,LeadSponsorName,InterventionName,Condition,Phase,OverallStatus,StartDate,PrimaryCompletionDate,LastUpdatePostDate";
-const PAGE_SIZE = 1000;
+const FIELDS = [
+  "protocolSection.identificationModule.nctId", "protocolSection.identificationModule.briefTitle",
+  "protocolSection.statusModule", "protocolSection.sponsorCollaboratorsModule.leadSponsor",
+  "protocolSection.designModule.phases", "protocolSection.conditionsModule",
+  "protocolSection.armsInterventionsModule.interventions",
+  "derivedSection.conditionBrowseModule.meshes", "derivedSection.conditionBrowseModule.ancestors",
+  "derivedSection.interventionBrowseModule.meshes", "derivedSection.interventionBrowseModule.ancestors",
+].join(",");
+const PAGE_SIZE = 500;
 const STEP_BUDGET_MS = 45_000;   // well inside the edge worker limit
 const LEASE_SECONDS = 120;       // tick treats a lease older than this as a dead worker
 const MAX_FAILURES = 3;
@@ -167,7 +193,7 @@ function normalizeStudy(study: Study, snapshotWeek: string, sourceQuery: string)
   const title = id.briefTitle ?? "";
   return {
     snapshot_week: snapshotWeek, nct_id: id.nctId, sponsor_name: sponsor.name ?? "", asset_name: interventions[0] ?? "",
-    modality: classifyModality(`${title} ${interventions.join(" ")}`), therapeutic_area: conditions[0] ?? "",
+    ...classifyStudy(study), therapeutic_area: conditions[0] ?? "",
     phase: (design.phases ?? []).join(", "), overall_status: status.overallStatus ?? "",
     // ClinicalTrials.gov may publish only a month or year. Preserve the study,
     // but do not invent a day for date-typed fields.
@@ -180,21 +206,6 @@ function normalizeStudy(study: Study, snapshotWeek: string, sourceQuery: string)
 
 function fullDateOrNull(value: unknown): string | null {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
-}
-
-function classifyModality(value: string): string {
-  const text = value.toLowerCase();
-  if (/radiopharmaceutical|radioligand/.test(text)) return "Radiopharmaceutical";
-  if (/antibody.drug conjugate|\badc\b/.test(text)) return "Antibody-drug conjugate";
-  if (/checkpoint inhibitor|anti.pd.1|anti.pd.l1|anti.ctla.4/.test(text)) return "Checkpoint inhibitor / immuno-oncology";
-  if (/bispecific|monoclonal antibody/.test(text)) return "Antibody / biologic";
-  if (/biosimilar/.test(text)) return "Biosimilar";
-  if (/oligonucleotide|antisense|\bsirna\b|\bmrna\b|therapeutic peptide/.test(text)) return "Peptide / oligonucleotide";
-  if (/car.?t|t.?cell receptor|tcr.?t|tumou?r infiltrating|til/.test(text)) return "Cell therapy";
-  if (/nk.?cell/.test(text)) return "NK cell therapy";
-  if (/gene therapy|genetic therapy|aav|lentiv|crispr|gene edit/.test(text)) return "Gene therapy";
-  if (/stem cell|i?psc|regenerative/.test(text)) return "Regenerative medicine";
-  return "Unclassified - review required";
 }
 
 function isoWeek(date: Date): string {
