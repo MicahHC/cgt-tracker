@@ -13,10 +13,11 @@ import { WeeklyBriefPage } from './components/WeeklyBriefPage';
 import { AbmAudiencePage } from './components/AbmAudiencePage';
 import { AdminPage } from './components/AdminPage';
 import { MarketDemandPage } from './components/MarketDemandPage';
+import { TrialsPage } from './components/TrialsPage';
 
 function initialPage(): PageKey {
   const requested = new URLSearchParams(window.location.search).get('view');
-  const pages: PageKey[] = ['dashboard', 'assets', 'companies', 'scoring', 'changelog', 'scorehistory', 'catalysts', 'weeklybrief', 'abmaudience', 'marketintelligence', 'admin'];
+  const pages: PageKey[] = ['dashboard', 'assets', 'companies', 'scoring', 'changelog', 'scorehistory', 'catalysts', 'weeklybrief', 'abmaudience', 'marketintelligence', 'trials', 'admin'];
   return pages.includes(requested as PageKey) ? requested as PageKey : 'dashboard';
 }
 
@@ -70,6 +71,7 @@ function App() {
       case 'weeklybrief': return <WeeklyBriefPage onOpenAsset={openAsset} />;
       case 'abmaudience': return <AbmAudiencePage />;
       case 'marketintelligence': return <MarketDemandPage />;
+      case 'trials': return <TrialsPage />;
       case 'admin': return <AdminPage />;
       default: return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} />;
     }

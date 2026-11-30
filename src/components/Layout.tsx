@@ -1,27 +1,26 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  Dna, LayoutDashboard, Package, Building2, ClipboardList, LineChart,
-  CalendarClock, Settings, LogOut, ChevronRight, Gauge, Newspaper, Layers, Radar
+  Dna, LayoutDashboard, Package, Building2, ClipboardList,
+  CalendarClock, LogOut, ChevronRight, Newspaper, Radar, FlaskConical
 } from 'lucide-react';
 import { fetchLatestBriefMeta, getLastSeenBriefSignature } from '../lib/weeklyBrief';
 
 export type PageKey =
   | 'dashboard' | 'assets' | 'companies' | 'scoring' | 'changelog'
-  | 'scorehistory' | 'catalysts' | 'weeklybrief' | 'abmaudience' | 'marketintelligence' | 'admin';
+  | 'scorehistory' | 'catalysts' | 'weeklybrief' | 'abmaudience' | 'marketintelligence' | 'trials' | 'admin';
 
+// ABM Audience, Scoring, Score History and Admin are hidden from navigation but
+// remain reachable by ?view= and from dashboard links.
 const NAV: { key: PageKey; label: string; icon: typeof Dna }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'weeklybrief', label: 'Weekly Brief', icon: Newspaper },
-  { key: 'abmaudience', label: 'ABM Audience', icon: Layers },
+  { key: 'trials', label: 'Trials', icon: FlaskConical },
   { key: 'marketintelligence', label: 'Market Intelligence', icon: Radar },
-  { key: 'scoring', label: 'Scoring', icon: Gauge },
   { key: 'assets', label: 'Assets', icon: Package },
   { key: 'companies', label: 'Companies', icon: Building2 },
-  { key: 'changelog', label: 'Change Log', icon: ClipboardList },
-  { key: 'scorehistory', label: 'Score History', icon: LineChart },
   { key: 'catalysts', label: 'Upcoming Catalysts', icon: CalendarClock },
-  { key: 'admin', label: 'Admin', icon: Settings },
+  { key: 'changelog', label: 'Change Log', icon: ClipboardList },
 ];
 
 interface LayoutProps {
