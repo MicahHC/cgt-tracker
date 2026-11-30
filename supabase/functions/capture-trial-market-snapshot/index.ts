@@ -54,7 +54,10 @@ const FIELDS = [
   "derivedSection.interventionBrowseModule.meshes", "derivedSection.interventionBrowseModule.ancestors",
 ].join(",");
 const PAGE_SIZE = 500;
-const STEP_BUDGET_MS = 45_000;   // well inside the edge worker limit
+const STEP_BUDGET_MS = 45_000;   // well inside the edge worker wall-clock limit
+// Parsing and classifying a page is CPU-heavy; edge workers are killed (HTTP
+// 546) past their CPU limit, so each request handles at most this many pages.
+const MAX_PAGES_PER_REQUEST = 2;
 const LEASE_SECONDS = 120;       // tick treats a lease older than this as a dead worker
 const MAX_FAILURES = 3;
 
@@ -76,9 +79,11 @@ Deno.serve(async (request) => {
     // in one or two pages, so one worker can complete several per wake-up.
     const started = Date.now();
     const results = [];
-    while (Date.now() - started < STEP_BUDGET_MS) {
-      const result = await step(supabase, STEP_BUDGET_MS - (Date.now() - started));
+    let pagesLeft = MAX_PAGES_PER_REQUEST;
+    while (pagesLeft > 0 && Date.now() - started < STEP_BUDGET_MS) {
+      const result = await step(supabase, STEP_BUDGET_MS - (Date.now() - started), pagesLeft);
       results.push(result);
+      pagesLeft -= ("pages" in result ? result.pages : 0) || 1;
       if ("idle" in result || "error" in result || result.status === "continuing") break;
     }
     return response({ results });
@@ -102,7 +107,7 @@ Deno.serve(async (request) => {
   return response({ snapshot_week: snapshotWeek, status: data, queries: QUERIES.length });
 });
 
-async function step(supabase: SupabaseClient, budgetMs = STEP_BUDGET_MS) {
+async function step(supabase: SupabaseClient, budgetMs = STEP_BUDGET_MS, maxPages = MAX_PAGES_PER_REQUEST) {
   const { data, error } = await supabase.rpc("claim_snapshot_cursor", { p_lease_seconds: LEASE_SECONDS });
   if (error) return { error: error.message };
   const cursor = (data as Cursor[] | null)?.[0];
@@ -137,7 +142,7 @@ async function step(supabase: SupabaseClient, budgetMs = STEP_BUDGET_MS) {
       if (saveError) throw new Error(`Cursor save failed: ${saveError.message}`);
       await supabase.from("cgt_market_snapshot_runs").update({ last_progress_at: now }).eq("snapshot_week", cursor.snapshot_week);
       if (done) return { query: cursor.query, pages, status: "done" };
-    } while (Date.now() - started < budgetMs);
+    } while (pages < maxPages && Date.now() - started < budgetMs);
 
     // Out of time budget: hand the query back for the next worker.
     await supabase.from("cgt_market_snapshot_cursors").update({ status: "pending", lease_until: null, updated_at: new Date().toISOString() }).eq("id", cursor.id);

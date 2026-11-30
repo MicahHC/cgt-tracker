@@ -244,4 +244,4 @@ BEGIN
 END
 $$;
 
-SELECT cron.schedule('cgt-trial-snapshot-tick', '* * * * *', $$ SELECT public.tick_trial_snapshot(2); $$);
+SELECT cron.schedule('cgt-trial-snapshot-tick', '* * * * *', $$ SELECT public.tick_trial_snapshot(6); $$);
