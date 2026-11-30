@@ -50,6 +50,14 @@ Deno.serve(async (request) => {
   // Default and "start": create the week's cursors and return immediately.
   const snapshotWeek = typeof body.snapshot_week === "string" && /^\d{4}-W\d{2}$/.test(body.snapshot_week)
     ? body.snapshot_week : isoWeek(new Date());
+  // The anon key ships in the public site, so anon callers may only start the
+  // current or previous reporting week. Restarting a week deletes its rows and
+  // requires the service-role key.
+  const isServiceRole = request.headers.get("Authorization") === `Bearer ${key}`;
+  const allowedWeeks = [isoWeek(new Date()), isoWeek(new Date(Date.now() - 7 * 86_400_000))];
+  if (!isServiceRole && (body.restart === true || !allowedWeeks.includes(snapshotWeek))) {
+    return response({ error: "Restarting a week or starting a week other than the current or previous one requires the service-role key" }, 403);
+  }
   const { data, error } = await supabase.rpc("start_trial_snapshot", {
     p_week: snapshotWeek, p_queries: QUERIES, p_restart: body.restart === true,
   });
