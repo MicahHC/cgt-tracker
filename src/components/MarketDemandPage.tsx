@@ -22,7 +22,7 @@ export function MarketDemandPage() {
   async function load() {
     setState('loading');
     const [runsResult, snapshotsResult, demandResult] = await Promise.all([
-      supabase.from('cgt_market_snapshot_runs').select('snapshot_week, status, studies_stored, coverage_status, error').order('snapshot_week', { ascending: false }).limit(2),
+      supabase.from('cgt_market_snapshot_runs').select('snapshot_week, status, studies_stored, coverage_status, error').order('snapshot_week', { ascending: false }).limit(10),
       supabase.from('cgt_trial_market_snapshots').select('snapshot_week, nct_id, sponsor_name, asset_name, modality, therapeutic_area, phase, overall_status, source_url, study_title').order('snapshot_week', { ascending: false }).limit(2500),
       supabase.from('cgt_market_demand_observations').select('observation_period, source_name, query_text, geography, monthly_search_volume').order('observation_period', { ascending: false }).limit(250),
     ]);
@@ -44,12 +44,15 @@ export function MarketDemandPage() {
   useEffect(() => { load(); }, []);
   useRealtimeRefresh(['cgt_trial_market_snapshots', 'cgt_market_snapshot_runs', 'cgt_market_demand_observations'], load);
 
-  const currentRun = runs[0];
+  const completedRuns = runs.filter((run) => run.status === 'succeeded' || run.status === 'partial');
+  const currentRun = completedRuns[0];
+  const latestRun = runs[0];
   const currentWeek = currentRun?.snapshot_week;
-  const priorWeek = runs[1]?.snapshot_week;
+  const priorWeek = completedRuns[1]?.snapshot_week;
   const currentStudies = useMemo(() => snapshots.filter((record) => record.snapshot_week === currentWeek), [snapshots, currentWeek]);
   const priorIds = useMemo(() => new Set(snapshots.filter((record) => record.snapshot_week === priorWeek).map((record) => record.nct_id)), [snapshots, priorWeek]);
   const newStudies = useMemo(() => currentStudies.filter((record) => !priorIds.has(record.nct_id)), [currentStudies, priorIds]);
+  const canCompare = Boolean(currentRun?.coverage_status === 'complete' && completedRuns[1]?.coverage_status === 'complete' && currentStudies.length === currentRun.studies_stored && priorIds.size === completedRuns[1].studies_stored);
   const recentDemand = useMemo(() => demand.filter((record) => record.monthly_search_volume !== null).sort((a, b) => (b.monthly_search_volume ?? 0) - (a.monthly_search_volume ?? 0)).slice(0, 8), [demand]);
 
   if (state === 'loading') return <div className="flex h-64 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-teal-600" /></div>;
@@ -59,15 +62,16 @@ export function MarketDemandPage() {
       <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600"><span className="font-semibold text-slate-900">Decision rule:</span> prioritize only when a source-backed demand signal and a relevant pipeline signal overlap.</div>
     </header>
     {state === 'setup-required' ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-6"><div className="flex gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" /><div><h2 className="font-semibold text-amber-950">Evidence pipeline is not deployed</h2><p className="mt-1 text-sm leading-6 text-amber-900">{error}</p><p className="mt-3 text-sm text-amber-900">No pipeline volume or buyer-demand claims are shown until the snapshot job and source tables are live.</p></div></div></section> : <>
+      {latestRun && latestRun.snapshot_week !== currentRun?.snapshot_week && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Latest run ({latestRun.snapshot_week}) is {latestRun.status}. Showing the latest completed snapshot instead.</div>}
       <section className="grid gap-5 lg:grid-cols-2">
         <EvidenceCard icon={<Database className="h-5 w-5" />} title="ClinicalTrials.gov development activity" status={currentRun?.status === 'succeeded' ? 'Verified snapshot' : currentRun?.status === 'partial' ? 'Partial snapshot' : 'No current snapshot'} tone={currentRun?.status === 'succeeded' ? 'good' : 'warn'}>
-          {currentRun ? <><p className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">{currentRun.studies_stored.toLocaleString()}</p><p className="mt-1 text-sm text-slate-600">U.S. registry studies captured for {currentRun.snapshot_week}. Coverage: <strong>{currentRun.coverage_status}</strong>.</p><p className="mt-4 text-sm text-slate-700"><strong>{priorWeek ? newStudies.length : '—'}</strong> new-to-snapshot studies {priorWeek ? `versus ${priorWeek}` : 'after the next completed comparison week'}.</p>{currentRun.error && <p className="mt-3 text-xs text-amber-800">Run note: {currentRun.error}</p>}</> : <EmptyCopy>Run the ClinicalTrials.gov snapshot before using this panel for pipeline conclusions.</EmptyCopy>}
+          {currentRun ? <><p className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">{currentRun.studies_stored.toLocaleString()}</p><p className="mt-1 text-sm text-slate-600">U.S. registry studies captured for {currentRun.snapshot_week}. Coverage: <strong>{currentRun.coverage_status}</strong>.</p><p className="mt-4 text-sm text-slate-700">{canCompare ? `${newStudies.length} new-to-snapshot studies versus ${priorWeek}.` : 'Weekly comparison unavailable: complete, fully loaded snapshots are required.'}</p>{currentRun.error && <p className="mt-3 text-xs text-amber-800">Run note: {currentRun.error}</p>}</> : <EmptyCopy>Run the ClinicalTrials.gov snapshot before using this panel for pipeline conclusions.</EmptyCopy>}
         </EvidenceCard>
         <EvidenceCard icon={<Search className="h-5 w-5" />} title="Buyer-demand evidence" status={demand.length ? 'Imported source data' : 'No demand data'} tone={demand.length ? 'good' : 'warn'}>
           {demand.length ? <><p className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">{demand.length.toLocaleString()}</p><p className="mt-1 text-sm text-slate-600">Search, prompt, or buyer-research observations. Latest period: <strong>{formatDate(demand[0].observation_period)}</strong>.</p><p className="mt-4 text-sm text-slate-700">This data is not inferred from the tracker or trial registry.</p></> : <EmptyCopy>Import an approved keyword/search-demand export with query, U.S. volume, period, geography, and source before making content recommendations.</EmptyCopy>}
         </EvidenceCard>
       </section>
-      <section className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]"><div><SectionHeading eyebrow="Pipeline movement" title="New-to-snapshot U.S. studies" description="A registry record is an observed study, not a commercialization forecast or buyer-intent signal." />{currentRun && priorWeek ? <StudyTable studies={newStudies} /> : <EmptyPanel>Two completed weekly snapshots are required before the tool can identify movement.</EmptyPanel>}</div><div><SectionHeading eyebrow="Demand input" title="Top imported queries" description="Only imported, source-attributed demand data appears here." />{recentDemand.length ? <DemandTable rows={recentDemand} /> : <EmptyPanel>There is no approved buyer-demand dataset connected yet.</EmptyPanel>}</div></section>
+      <section className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]"><div><SectionHeading eyebrow="Pipeline movement" title="New-to-snapshot U.S. studies" description="A registry record is an observed study, not a commercialization forecast or buyer-intent signal." />{canCompare ? <StudyTable studies={newStudies} /> : <EmptyPanel>Two complete, fully loaded weekly snapshots are required before the tool can identify movement.</EmptyPanel>}</div><div><SectionHeading eyebrow="Demand input" title="Top imported queries" description="Only imported, source-attributed demand data appears here." />{recentDemand.length ? <DemandTable rows={recentDemand} /> : <EmptyPanel>There is no approved buyer-demand dataset connected yet.</EmptyPanel>}</div></section>
     </>}
   </div>;
 }

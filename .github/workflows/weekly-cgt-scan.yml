@@ -29,17 +29,19 @@ jobs:
           WEEK_LABEL="$(date --utc +'%G-W%V')"
           HEADERS=(-H "apikey: ${SUPABASE_ANON_KEY}" -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" -H 'Content-Type: application/json')
 
-          # Store source-level registry facts before downstream AI analysis.
+          # Start the week's registry snapshot. Collection is resumable: this call
+          # only creates the run, and the cgt-trial-snapshot-tick cron in Supabase
+          # pages through ClinicalTrials.gov until every query is complete.
           # This measures pipeline activity only; it never infers buyer demand.
           curl --fail-with-body --silent --show-error \
             "${HEADERS[@]}" \
-            --data "{\"snapshot_week\":\"${WEEK_LABEL}\"}" \
+            --data "{\"mode\":\"start\",\"snapshot_week\":\"${WEEK_LABEL}\"}" \
             "${SUPABASE_URL}/functions/v1/capture-trial-market-snapshot"
 
           # Keep the deterministic registry snapshot active while model-backed
           # research is intentionally paused for credential configuration.
           if [[ "${CGT_RESEARCH_ENABLED}" != "true" ]]; then
-            echo "Model-backed research is disabled; registry snapshot completed."
+            echo "Model-backed research is disabled; registry snapshot started."
             exit 0
           fi
 

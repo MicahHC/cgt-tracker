@@ -2,94 +2,151 @@
  * Captures a source-level ClinicalTrials.gov snapshot for market-intelligence
  * reporting. This function never derives buyer demand from trial activity.
  *
- * POST { snapshot_week?: "YYYY-Www" }
+ * Collection is resumable and uncapped. Progress lives in
+ * cgt_market_snapshot_cursors (one row per week and registry query), so no
+ * single request has to page through the whole registry.
+ *
+ * POST { mode: "start", snapshot_week?: "YYYY-Www", restart?: boolean }
+ *   Creates the week's run and cursors, then returns. The every-minute
+ *   cgt-trial-snapshot-tick cron wakes workers until every query is done.
+ * POST { mode: "step" }   (sent by the cron)
+ *   Leases one query, fetches pages for up to STEP_BUDGET_MS, saves rows and
+ *   the page token after every page, then releases the query.
  */
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const QUERIES = [
   "gene therapy", "genetic therapy", "CAR T-cell", "T-cell receptor therapy",
   "NK cell therapy", "tumor infiltrating lymphocyte", "cell therapy",
   "induced pluripotent stem cell", "regenerative medicine",
+  "radiopharmaceutical", "radioligand therapy", "antibody drug conjugate",
+  "checkpoint inhibitor", "bispecific antibody", "monoclonal antibody",
+  "small molecule targeted therapy", "biosimilar", "antisense oligonucleotide",
+  "small interfering RNA", "therapeutic peptide",
 ];
 const ACTIVE_STATUSES = "RECRUITING,ACTIVE_NOT_RECRUITING,ENROLLING_BY_INVITATION,NOT_YET_RECRUITING,COMPLETED";
-const MAX_STUDIES_PER_QUERY = 500;
+const FIELDS = "NCTId,BriefTitle,LeadSponsorName,InterventionName,Condition,Phase,OverallStatus,StartDate,PrimaryCompletionDate,LastUpdatePostDate";
+const PAGE_SIZE = 1000;
+const STEP_BUDGET_MS = 45_000;   // well inside the edge worker limit
+const LEASE_SECONDS = 120;       // tick treats a lease older than this as a dead worker
+const MAX_FAILURES = 3;
 
 type Study = Record<string, any>;
+type Cursor = { id: string; snapshot_week: string; query: string; page_token: string | null; pages_done: number; studies_seen: number; registry_total: number | null; consecutive_failures: number };
+
+class StaleTokenError extends Error {}
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return response({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return response({ error: "Supabase server configuration missing" }, 500);
-
+  const supabase = createClient(url, key);
   const body = await request.json().catch(() => ({}));
+
+  if (body.mode === "step") return response(await step(supabase));
+
+  // Default and "start": create the week's cursors and return immediately.
   const snapshotWeek = typeof body.snapshot_week === "string" && /^\d{4}-W\d{2}$/.test(body.snapshot_week)
     ? body.snapshot_week : isoWeek(new Date());
-  const supabase = createClient(url, key);
-  const sourceQueries = QUERIES.map((query) => ({ query, max_studies: MAX_STUDIES_PER_QUERY }));
-
-  await supabase.from("cgt_market_snapshot_runs").upsert({
-    snapshot_week: snapshotWeek, status: "running", source_queries: sourceQueries,
-    studies_discovered: 0, studies_stored: 0, coverage_status: "unknown", error: "", started_at: new Date().toISOString(), completed_at: null,
-  }, { onConflict: "snapshot_week" });
-
-  try {
-    const settled = await Promise.allSettled(QUERIES.map((query) => fetchStudies(query)));
-    const failures = settled.filter((result) => result.status === "rejected");
-    const truncated = settled.some((result) => result.status === "fulfilled" && result.value.truncated);
-    const studies = new Map<string, { study: Study; query: string }>();
-    for (let index = 0; index < settled.length; index += 1) {
-      const result = settled[index];
-      if (result.status !== "fulfilled") continue;
-      for (const study of result.value.studies) {
-        const id = study.protocolSection?.identificationModule?.nctId;
-        if (id && !studies.has(id)) studies.set(id, { study, query: QUERIES[index] });
-      }
-    }
-
-    const rows = [...studies.values()].map(({ study, query }) => normalizeStudy(study, snapshotWeek, query));
-    await supabase.from("cgt_trial_market_snapshots").delete().eq("snapshot_week", snapshotWeek);
-    for (let offset = 0; offset < rows.length; offset += 250) {
-      const { error } = await supabase.from("cgt_trial_market_snapshots").insert(rows.slice(offset, offset + 250));
-      if (error) throw new Error(`Snapshot insert failed: ${error.message}`);
-    }
-    const coverage = failures.length || truncated ? "partial" : "complete";
-    await supabase.from("cgt_market_snapshot_runs").update({
-      status: failures.length || truncated ? "partial" : "succeeded", coverage_status: coverage,
-      studies_discovered: rows.length, studies_stored: rows.length,
-      error: [
-        failures.length ? `${failures.length} registry query or queries failed` : "",
-        truncated ? `One or more registry queries reached the ${MAX_STUDIES_PER_QUERY}-study capture limit` : "",
-      ].filter(Boolean).join("; "),
-      completed_at: new Date().toISOString(),
-    }).eq("snapshot_week", snapshotWeek);
-    return response({ snapshot_week: snapshotWeek, studies_stored: rows.length, coverage_status: coverage });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    await supabase.from("cgt_market_snapshot_runs").update({ status: "failed", error: message, completed_at: new Date().toISOString() }).eq("snapshot_week", snapshotWeek);
-    return response({ error: message }, 500);
-  }
+  const { data, error } = await supabase.rpc("start_trial_snapshot", {
+    p_week: snapshotWeek, p_queries: QUERIES, p_restart: body.restart === true,
+  });
+  if (error) return response({ error: error.message }, 500);
+  return response({ snapshot_week: snapshotWeek, status: data, queries: QUERIES.length });
 });
 
-async function fetchStudies(query: string): Promise<{ studies: Study[]; truncated: boolean }> {
-  const studies: Study[] = [];
-  let pageToken: string | undefined;
-  do {
-    const endpoint = new URL("https://clinicaltrials.gov/api/v2/studies");
-    endpoint.searchParams.set("query.intr", query);
-    endpoint.searchParams.set("query.locn", "United States");
-    endpoint.searchParams.set("filter.overallStatus", ACTIVE_STATUSES);
-    endpoint.searchParams.set("pageSize", "100");
-    if (pageToken) endpoint.searchParams.set("pageToken", pageToken);
-    const result = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
-    if (!result.ok) throw new Error(`ClinicalTrials.gov ${query}: HTTP ${result.status}`);
-    const body = await result.json();
-    studies.push(...(body.studies ?? []));
-    pageToken = body.nextPageToken;
-  } while (pageToken && studies.length < MAX_STUDIES_PER_QUERY);
-  return { studies, truncated: Boolean(pageToken) };
+async function step(supabase: SupabaseClient) {
+  const { data, error } = await supabase.rpc("claim_snapshot_cursor", { p_lease_seconds: LEASE_SECONDS });
+  if (error) return { error: error.message };
+  const cursor = (data as Cursor[] | null)?.[0];
+  if (!cursor) return { idle: true };
+
+  const started = Date.now();
+  let pageToken = cursor.page_token;
+  let pages = 0;
+  let seen = cursor.studies_seen;
+  try {
+    do {
+      const page = await fetchPage(cursor.query, pageToken, cursor.registry_total === null && !pageToken);
+      const rows = page.studies.filter((study) => study.protocolSection?.identificationModule?.nctId)
+        .map((study) => normalizeStudy(study, cursor.snapshot_week, cursor.query));
+      for (let offset = 0; offset < rows.length; offset += 500) {
+        const { error: upsertError } = await supabase.from("cgt_trial_market_snapshots")
+          .upsert(rows.slice(offset, offset + 500), { onConflict: "snapshot_week,nct_id", ignoreDuplicates: true });
+        if (upsertError) throw new Error(`Snapshot upsert failed: ${upsertError.message}`);
+      }
+      pageToken = page.nextPageToken;
+      pages += 1;
+      seen += rows.length;
+      const done = !pageToken;
+      const now = new Date().toISOString();
+      const { error: saveError } = await supabase.from("cgt_market_snapshot_cursors").update({
+        page_token: pageToken, pages_done: cursor.pages_done + pages, studies_seen: seen,
+        ...(page.totalCount !== null ? { registry_total: page.totalCount } : {}),
+        consecutive_failures: 0, last_error: null, updated_at: now,
+        lease_until: done ? null : new Date(Date.now() + LEASE_SECONDS * 1000).toISOString(),
+        ...(done ? { status: "done", completed_at: now } : {}),
+      }).eq("id", cursor.id);
+      if (saveError) throw new Error(`Cursor save failed: ${saveError.message}`);
+      await supabase.from("cgt_market_snapshot_runs").update({ last_progress_at: now }).eq("snapshot_week", cursor.snapshot_week);
+      if (done) return { query: cursor.query, pages, status: "done" };
+    } while (Date.now() - started < STEP_BUDGET_MS);
+
+    // Out of time budget: hand the query back for the next worker.
+    await supabase.from("cgt_market_snapshot_cursors").update({ status: "pending", lease_until: null, updated_at: new Date().toISOString() }).eq("id", cursor.id);
+    return { query: cursor.query, pages, status: "continuing" };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const failures = cursor.consecutive_failures + 1;
+    await supabase.from("cgt_market_snapshot_cursors").update({
+      status: failures >= MAX_FAILURES ? "failed" : "pending",
+      consecutive_failures: failures,
+      last_error: message,
+      lease_until: null,
+      updated_at: new Date().toISOString(),
+      // An expired page token cannot be resumed; restart this query from page 1.
+      // Rows already saved are kept (upserts ignore duplicates).
+      ...(error instanceof StaleTokenError ? { page_token: null, pages_done: 0, studies_seen: 0 } : {}),
+    }).eq("id", cursor.id);
+    return { query: cursor.query, pages, status: failures >= MAX_FAILURES ? "failed" : "retrying", error: message };
+  }
 }
+
+async function fetchPage(query: string, pageToken: string | null, countTotal: boolean) {
+  const endpoint = new URL("https://clinicaltrials.gov/api/v2/studies");
+  endpoint.searchParams.set("query.intr", query);
+  endpoint.searchParams.set("query.locn", "United States");
+  endpoint.searchParams.set("filter.overallStatus", ACTIVE_STATUSES);
+  endpoint.searchParams.set("pageSize", String(PAGE_SIZE));
+  endpoint.searchParams.set("fields", FIELDS);
+  if (countTotal) endpoint.searchParams.set("countTotal", "true");
+  if (pageToken) endpoint.searchParams.set("pageToken", pageToken);
+
+  let lastError = "";
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const result = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+      if (result.status === 400 && pageToken) throw new StaleTokenError(`ClinicalTrials.gov rejected the saved page token for "${query}"`);
+      if (result.status === 429 || result.status >= 500) { lastError = `HTTP ${result.status}`; await sleep(1000 * attempt); continue; }
+      if (!result.ok) throw new Error(`ClinicalTrials.gov "${query}": HTTP ${result.status}`);
+      const body = await result.json();
+      return {
+        studies: (body.studies ?? []) as Study[],
+        nextPageToken: (body.nextPageToken as string | undefined) ?? null,
+        totalCount: typeof body.totalCount === "number" ? body.totalCount : null,
+      };
+    } catch (error) {
+      if (error instanceof StaleTokenError) throw error;
+      lastError = error instanceof Error ? error.message : String(error);
+      if (attempt < 3) await sleep(1000 * attempt);
+    }
+  }
+  throw new Error(`ClinicalTrials.gov "${query}": ${lastError}`);
+}
+
+function sleep(ms: number) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
 function normalizeStudy(study: Study, snapshotWeek: string, sourceQuery: string) {
   const protocol = study.protocolSection ?? {};
@@ -119,11 +176,17 @@ function fullDateOrNull(value: unknown): string | null {
 
 function classifyModality(value: string): string {
   const text = value.toLowerCase();
+  if (/radiopharmaceutical|radioligand/.test(text)) return "Radiopharmaceutical";
+  if (/antibody.drug conjugate|\badc\b/.test(text)) return "Antibody-drug conjugate";
+  if (/checkpoint inhibitor|anti.pd.1|anti.pd.l1|anti.ctla.4/.test(text)) return "Checkpoint inhibitor / immuno-oncology";
+  if (/bispecific|monoclonal antibody/.test(text)) return "Antibody / biologic";
+  if (/biosimilar/.test(text)) return "Biosimilar";
+  if (/oligonucleotide|antisense|\bsirna\b|\bmrna\b|therapeutic peptide/.test(text)) return "Peptide / oligonucleotide";
   if (/car.?t|t.?cell receptor|tcr.?t|tumou?r infiltrating|til/.test(text)) return "Cell therapy";
   if (/nk.?cell/.test(text)) return "NK cell therapy";
   if (/gene therapy|genetic therapy|aav|lentiv|crispr|gene edit/.test(text)) return "Gene therapy";
   if (/stem cell|i?psc|regenerative/.test(text)) return "Regenerative medicine";
-  return "Other CGT";
+  return "Unclassified - review required";
 }
 
 function isoWeek(date: Date): string {
