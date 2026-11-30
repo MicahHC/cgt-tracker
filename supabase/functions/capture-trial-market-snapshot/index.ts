@@ -79,7 +79,7 @@ Deno.serve(async (request) => {
   // The anon key ships in the public site, so anon callers may only start the
   // current or previous reporting week. Restarting a week deletes its rows and
   // requires the service-role key.
-  const isServiceRole = request.headers.get("Authorization") === `Bearer ${key}`;
+  const isServiceRole = hasServiceRole(request.headers.get("Authorization"), key);
   const allowedWeeks = [isoWeek(new Date()), isoWeek(new Date(Date.now() - 7 * 86_400_000))];
   if (!isServiceRole && (body.restart === true || !allowedWeeks.includes(snapshotWeek))) {
     return response({ error: "Restarting a week or starting a week other than the current or previous one requires the service-role key" }, 403);
@@ -178,6 +178,22 @@ async function fetchPage(query: string, pageToken: string | null, countTotal: bo
     }
   }
   throw new Error(`ClinicalTrials.gov "${query}": ${lastError}`);
+}
+
+// The Supabase gateway verifies the JWT signature before this function runs
+// (verify_jwt), so the role claim of a JWT bearer token can be trusted here.
+function hasServiceRole(authorization: string | null, serviceKey: string): boolean {
+  const token = authorization?.replace(/^Bearer\s+/i, "") ?? "";
+  if (!token) return false;
+  if (token === serviceKey) return true;
+  const payload = token.split(".")[1];
+  if (!payload) return false;
+  try {
+    const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(payload.length / 4) * 4, "=")));
+    return claims.role === "service_role";
+  } catch {
+    return false;
+  }
 }
 
 function sleep(ms: number) { return new Promise((resolve) => setTimeout(resolve, ms)); }
