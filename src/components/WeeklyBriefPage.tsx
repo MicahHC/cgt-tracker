@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FitBrief } from './FitBrief';
 import { supabase } from '../lib/supabase';
 import { uploadAbmEngagementCsv, normalizeAccountName, toggleClientStatus } from '../lib/abmEngagement';
 import { AbmAudienceSegment, CgtAbmWeeklyEngagement, CgtChangeLog, CgtScoreHistory, Tier } from '../types/database';
@@ -160,7 +161,7 @@ function segmentColor(seg: AbmAudienceSegment | string): string {
   }
 }
 
-export function WeeklyBriefPage({ onOpenAsset }: Props) {
+function AssetBrief({ onOpenAsset }: Props) {
   const [loading, setLoading] = useState(true);
   const [week, setWeek] = useState<string | null>(null);
   const [availableWeeks, setAvailableWeeks] = useState<string[]>([]);
@@ -1590,6 +1591,27 @@ function BriefSegmentCard({ seg }: { seg: BriefSegment }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// Two briefs share this page: the trial fit brief (new ClinicalTrials.gov
+// registrations screened against the PFM fit rules) and the asset brief
+// (reviewed changes across tracked therapies).
+export function WeeklyBriefPage({ onOpenAsset }: Props) {
+  const [view, setView] = useState<'fit' | 'assets'>(() => {
+    try { return (localStorage.getItem('weekly-brief-view') as 'fit' | 'assets') || 'fit'; } catch { return 'fit'; }
+  });
+  const pick = (v: 'fit' | 'assets') => { setView(v); try { localStorage.setItem('weekly-brief-view', v); } catch { /* storage unavailable */ } };
+  return (
+    <div>
+      <div role="tablist" aria-label="Weekly brief" className="mb-8 inline-flex rounded-lg border border-slate-900/10 bg-white p-1 text-sm">
+        {([['fit', 'Trial fit brief'], ['assets', 'Asset changes']] as const).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={view === k} onClick={() => pick(k)}
+            className={`rounded-md px-3 py-1.5 ${view === k ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
+        ))}
+      </div>
+      {view === 'fit' ? <FitBrief /> : <AssetBrief onOpenAsset={onOpenAsset} />}
     </div>
   );
 }

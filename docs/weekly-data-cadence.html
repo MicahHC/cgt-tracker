@@ -1,0 +1,162 @@
+<title>Weekly Data Cadence</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one page, a Sunday-to-Monday timeline on top, then one row per source showing where it comes from, how often, where it lands and its status */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --fg: #16181d; --fg2: #4b5160; --muted: #7a8090; --line: rgba(22,24,29,.09);
+  --gold: #8a6a06; --gold-soft: #f6efd6; --ok: #2f6b3c; --ok-soft: #e5f1e7; --warn: #8a4b05; --warn-soft: #fbeedd; --off: #6b7280; --off-soft: #eef0f3;
+  --sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121419; --surface: #1a1d24; --fg: #eceef2; --fg2: #b4b9c4; --muted: #868c99; --line: rgba(236,238,242,.10);
+  --gold: #e0b93a; --gold-soft: #2e2810; --ok: #7cc48b; --ok-soft: #17291b; --warn: #f0a85a; --warn-soft: #2f2112; --off: #9aa1ad; --off-soft: #23262d; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121419; --surface: #1a1d24; --fg: #eceef2; --fg2: #b4b9c4; --muted: #868c99; --line: rgba(236,238,242,.10);
+  --gold: #e0b93a; --gold-soft: #2e2810; --ok: #7cc48b; --ok-soft: #17291b; --warn: #f0a85a; --warn-soft: #2f2112; --off: #9aa1ad; --off-soft: #23262d; color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 40px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.meta { font: 12px/1.4 var(--mono); color: var(--muted); }
+h1 { font-size: 34px; line-height: 1.12; font-weight: 500; letter-spacing: -.02em; margin: 10px 0 10px; text-wrap: balance; max-width: 24ch; }
+.lede { color: var(--fg2); max-width: 70ch; margin: 0; }
+h2 { font-size: 17px; font-weight: 500; margin: 0 0 4px; }
+.sub { color: var(--fg2); font-size: 14px; margin: 0 0 16px; }
+section { margin-top: 40px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+
+/* timeline */
+.tl { padding: 20px 20px 8px; overflow-x: auto; }
+.tl-inner { min-width: 760px; }
+.axis { display: grid; grid-template-columns: repeat(5, 1fr); font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.lane { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.lane:last-child { border-bottom: 0; }
+.lane b { font-weight: 500; font-size: 14px; }
+.track { position: relative; height: 28px; background: linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / 20% 100%; }
+.bar { position: absolute; top: 4px; height: 20px; border-radius: 5px; font: 11px/20px var(--mono); padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar.run { background: var(--gold-soft); color: var(--gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent); }
+.bar.pending { background: transparent; color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); border: 0; background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--gold-soft) 5px 10px); }
+.bar.paused { background: var(--off-soft); color: var(--off); }
+.tick { position: absolute; top: 0; width: 2px; height: 28px; background: var(--gold); border-radius: 1px; }
+.tl-axis-row { display: grid; grid-template-columns: 180px 1fr; gap: 12px; }
+
+/* sources */
+.src { display: grid; grid-template-columns: 220px minmax(0,1.3fr) minmax(0,1fr) 150px; gap: 20px; padding: 18px 20px; border-top: 1px solid var(--line); align-items: start; }
+.src:first-child { border-top: 0; }
+.src .name { font-weight: 500; }
+.src .when { font: 12px/1.5 var(--mono); color: var(--muted); margin-top: 4px; }
+.src p { margin: 0; color: var(--fg2); font-size: 14px; min-width: 0; }
+.src .lbl { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 12px/1 var(--mono); padding: 6px 8px; border-radius: 6px; }
+.chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.off { background: var(--off-soft); color: var(--off); }
+.chip.new { background: var(--gold-soft); color: var(--gold); }
+.note { font-size: 13px; color: var(--fg2); margin-top: 8px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.cols .card { padding: 18px 20px; }
+.cols ul { margin: 8px 0 0; padding-left: 18px; color: var(--fg2); font-size: 14px; }
+.cols li + li { margin-top: 6px; }
+footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px; color: var(--muted); }
+code { font: 12px var(--mono); }
+@media (max-width: 860px) {
+  .src { grid-template-columns: 1fr; gap: 10px; }
+  .cols { grid-template-columns: 1fr; }
+  h1 { font-size: 28px; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="meta">PFM trial tracker · data cadence · as of 1 Dec 2026</div>
+    <h1>Where the tracker's data comes from each week</h1>
+    <p class="lede">Two automated pulls from ClinicalTrials.gov run every Monday. Everything else is curated by the team or imported by hand when someone runs it. The model-backed research agents are paused, and buyer-search and AI-prompt demand are not connected.</p>
+  </header>
+
+  <section>
+    <h2>The Monday cycle</h2>
+    <p class="sub">Times in US Eastern. GitHub starts scheduled jobs late, usually four to five hours after the set time.</p>
+    <div class="card tl">
+      <div class="tl-inner">
+        <div class="tl-axis-row"><span></span>
+          <div class="axis"><span>Sun 7 pm</span><span>Mon midnight</span><span>Mon 4 am</span><span>Mon 8 am</span><span>Mon noon</span></div>
+        </div>
+        <div class="lane"><b>Registry snapshot</b>
+          <div class="track"><span class="tick" style="left:0"></span><span class="bar run" style="left:1%;width:72%">scheduled Sun 7 pm, starts ~midnight · paged every minute until all studies are stored</span></div>
+        </div>
+        <div class="lane"><b>Fit brief capture</b>
+          <div class="track"><span class="tick" style="left:65%"></span><span class="bar run" style="left:65.5%;width:22%">8 am · last Mon to Sun</span></div>
+        </div>
+        <div class="lane"><b>Research agents</b>
+          <div class="track"><span class="bar paused" style="left:20%;width:60%">would follow the snapshot · paused</span></div>
+        </div>
+        <div class="lane"><b>Pages updated</b>
+          <div class="track"><span class="bar run" style="left:70%;width:30%">landscape, trials, weekly brief</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Every source, where it lands, and its status</h2>
+    <p class="sub">One row per source, in order of how often it refreshes</p>
+    <div class="card">
+      <div class="src">
+        <div><div class="name">ClinicalTrials.gov registry snapshot</div><div class="when">Weekly · Mon 00:00 UTC</div></div>
+        <p><span class="lbl">How</span><br>A GitHub Actions schedule starts the <code>capture-trial-market-snapshot</code> function. A Supabase cron job ticks every minute and pages through the registry until the week's snapshot is complete. Each study is classified into a modality, therapeutic area and phase.</p>
+        <p><span class="lbl">Feeds</span><br>Trial landscape, Trials, Market intelligence</p>
+        <div><span class="chip warn">Start failing</span>
+          <div class="note">Scheduled starts on 23 Nov and 30 Nov failed with a worker resource limit (HTTP 546). The W49 snapshot is complete with 21,502 studies. W48 failed and W47 is partial.</div></div>
+      </div>
+      <div class="src">
+        <div><div class="name">ClinicalTrials.gov new registrations</div><div class="when">Weekly · Mon 13:00 UTC</div></div>
+        <p><span class="lbl">How</span><br>The <code>capture-fit-brief</code> function pulls every interventional study first posted in the last Monday-to-Sunday week, keeps the nine PFM modalities, and screens each against the fit and caution rules in the PFM modality document.</p>
+        <p><span class="lbl">Feeds</span><br>Weekly brief, Trial fit brief tab</p>
+        <div><span class="chip ok">Live</span>
+          <div class="note">Live since 1 Dec, with 15 weeks backfilled from 17 Aug. The week of 23 Nov had 711 registrations, 95 in scope and 23 that fit.</div></div>
+      </div>
+      <div class="src">
+        <div><div class="name">Signal detection and discovery agents</div><div class="when">Weekly, after the snapshot</div></div>
+        <p><span class="lbl">How</span><br>Model-backed agents read news, filings and company sites for changes on tracked assets and look for new companies. The same workflow triggers them only when <code>CGT_RESEARCH_ENABLED</code> is on.</p>
+        <p><span class="lbl">Feeds</span><br>Asset changes brief, score history</p>
+        <div><span class="chip off">Paused</span>
+          <div class="note">Off while credentials are configured. The monthly re-evaluation has been paused since 5 Nov.</div></div>
+      </div>
+      <div class="src">
+        <div><div class="name">Asset database</div><div class="when">Continuous, by hand</div></div>
+        <p><span class="lbl">How</span><br>The team curates assets, stages and sources. openFDA, PubMed and SEC EDGAR lookups run when someone asks for them from the app; none are scheduled.</p>
+        <p><span class="lbl">Feeds</span><br>Dashboard, Assets, company pages</p>
+        <div><span class="chip ok">Current</span>
+          <div class="note">As current as the last edit. Each change carries its source link.</div></div>
+      </div>
+      <div class="src">
+        <div><div class="name">ABM account lists</div><div class="when">When imported</div></div>
+        <p><span class="lbl">How</span><br>Account lists are synced with <code>npm run sync:abm:preview</code> and <code>sync:abm:apply</code>, and engagement CSVs are uploaded on the Weekly brief page.</p>
+        <p><span class="lbl">Feeds</span><br>Audience watch, priority lists</p>
+        <div><span class="chip ok">Manual</span>
+          <div class="note">Last applied sync on file: 2 Sep 2026.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div class="card">
+      <h2>Not connected</h2>
+      <ul>
+        <li><b>Buyer search demand.</b> No search-volume source is wired in, so the tracker shows no demand figures.</li>
+        <li><b>AI prompt volume.</b> Not connected.</li>
+        <li><b>6sense and Digittle.</b> Out of scope for this tracker.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>What to fix next</h2>
+      <ul>
+        <li><b>The Monday start.</b> The snapshot start call hits the edge function's resource limit. Making it create the run only, and leaving the work to the minute tick, would stop the failures.</li>
+                <li><b>Decide on the research agents.</b> They stay off until their credentials are confirmed.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>Sources: the <code>weekly-cgt-scan</code> GitHub workflow and its run history, Supabase <code>cron.job</code>, the snapshot tables, and the migrations in the cgt-tracker repository, checked 1 Dec 2026.</footer>
+</div>
