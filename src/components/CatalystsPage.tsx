@@ -1,141 +1,144 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ExternalLink, Loader2, Search } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { useRealtimeRefresh } from '../lib/useRealtimeRefresh';
-import { CgtAsset } from '../types/database';
-import { SEGMENTS, TIERS } from '../lib/constants';
-import { assignCommercialTier } from '../lib/scoring';
-import { CalendarClock } from 'lucide-react';
-import { SegmentBadge, TierBadge } from './ui/Badge';
-import { parseDateOnly } from '../lib/weekLabels';
+import { PFM_MODALITIES, phaseLabel, statusLabel } from '../lib/trials';
 
-interface Props {
-  onOpenAsset: (id: string) => void;
-}
+// Upcoming catalysts, from ClinicalTrials.gov: primary completions of active
+// studies (the readout that comes before the next study) and planned starts of
+// studies not yet recruiting, in the next 12 months. Latest complete snapshot,
+// nine PFM modalities, studies with a U.S. site. Dates are as registered.
 
-interface Row extends CgtAsset {
-  company_name?: string;
-}
+type Event = {
+  kind: 'completion' | 'start'; date: string; nct_id: string; study_title: string; sponsor_name: string; sponsor_class: string | null;
+  modality: string; phase: string | null; status: string; area: string | null; rare: boolean; source_url: string | null;
+};
 
-export function CatalystsPage({ onOpenAsset }: Props) {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [horizon, setHorizon] = useState<'6' | '12' | 'all'>('6');
-  const [segment, setSegment] = useState<string>('all');
-  const [tier, setTier] = useState<string>('all');
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const KIND = { completion: 'Primary completion', start: 'Planned start' };
+const PHASES: [string, string[]][] = [
+  ['Phase 1', ['EARLY_PHASE1', 'PHASE1', 'PHASE1, PHASE2']], ['Phase 2', ['PHASE2', 'PHASE2, PHASE3']], ['Phase 3', ['PHASE3']], ['Phase 4', ['PHASE4']],
+];
 
-  useEffect(() => { load(); }, []);
+export function CatalystsPage() {
+  const [events, setEvents] = useState<Event[] | null>(null);
+  const [week, setWeek] = useState('');
+  const [today, setToday] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [horizon, setHorizon] = useState<3 | 6 | 12>(6);
+  const [kind, setKind] = useState<'all' | Event['kind']>('all');
+  const [modality, setModality] = useState('all');
+  const [phase, setPhase] = useState('all');
+  const [industry, setIndustry] = useState(true);
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(150);
 
-  useRealtimeRefresh(['cgt_assets', 'cgt_companies'], () => load());
-
-  async function load() {
-    setLoading(true);
-    const { data } = await supabase
-      .from('cgt_assets')
-      .select('*, cgt_companies!inner(company_name)')
-      .order('catalyst_date', { ascending: true });
-    const mapped: Row[] = ((data as any[]) || []).map(r => ({
-      ...r,
-      company_name: r.cgt_companies?.company_name,
-      commercial_priority_tier: assignCommercialTier(r),
-    })).filter(r => r.catalyst_date && !/global launch|source review/i.test(r.key_upcoming_catalyst || ''));
-    setRows(mapped);
-    setLoading(false);
-  }
-
-  // Count from the start of today so a catalyst dated today is still upcoming
-  // (the Dashboard uses the same rule).
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const cutoff = new Date(now);
-  if (horizon === '6') cutoff.setMonth(cutoff.getMonth() + 6);
-  else if (horizon === '12') cutoff.setMonth(cutoff.getMonth() + 12);
-  else cutoff.setFullYear(cutoff.getFullYear() + 10);
-
-  const filtered = rows.filter(r => {
-    const d = parseDateOnly(r.catalyst_date!);
-    if (d < now || d > cutoff) return false;
-    if (segment !== 'all' && r.segment !== segment) return false;
-    if (tier !== 'all' && r.commercial_priority_tier !== tier) return false;
-    return true;
-  });
-
-  const grouped = useMemo(() => {
-    const g: Record<string, Row[]> = {};
-    filtered.forEach(r => {
-      const d = parseDateOnly(r.catalyst_date!);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      (g[key] ||= []).push(r);
+  useEffect(() => {
+    supabase.rpc('trial_catalysts').then(({ data, error: e }) => {
+      if (e) { setError(e.message); return; }
+      setEvents(data.events as Event[]);
+      setWeek(data.snapshot_week);
+      setToday(data.today);
     });
-    return Object.entries(g).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [filtered]);
+  }, []);
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
+  const filtered = useMemo(() => {
+    if (!events || !today) return [];
+    const [y, m, d] = today.split('-').map(Number);
+    const end = new Date(Date.UTC(y, m - 1 + horizon, d)).toISOString().slice(0, 10);
+    const q = search.trim().toLowerCase();
+    const phases = PHASES.find(([p]) => p === phase)?.[1];
+    return events.filter((e) =>
+      e.date < end &&
+      (kind === 'all' || e.kind === kind) &&
+      (modality === 'all' || e.modality === modality) &&
+      (!phases || phases.includes(e.phase ?? '')) &&
+      (!industry || e.sponsor_class === 'INDUSTRY') &&
+      (!q || `${e.sponsor_name} ${e.study_title} ${e.nct_id}`.toLowerCase().includes(q)));
+  }, [events, today, horizon, kind, modality, phase, industry, search]);
+
+  useEffect(() => setLimit(150), [horizon, kind, modality, phase, industry, search]);
+
+  const months = useMemo(() => {
+    const groups: { key: string; label: string; items: Event[] }[] = [];
+    for (const e of filtered.slice(0, limit)) {
+      const key = e.date.slice(0, 7);
+      const last = groups[groups.length - 1];
+      if (last?.key === key) last.items.push(e);
+      else groups.push({ key, label: `${MON[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`, items: [e] });
+    }
+    return groups;
+  }, [filtered, limit]);
+
+  if (error) return <p className="text-sm text-red-800">Catalysts could not load: {error}</p>;
+  if (!events) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading catalysts</div>;
+
+  const completions = filtered.filter((e) => e.kind === 'completion').length;
+  const starts = filtered.length - completions;
+  const late = filtered.filter((e) => e.phase === 'PHASE3' || e.phase === 'PHASE2, PHASE3').length;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Upcoming catalysts</h1>
-        <p className="text-slate-500 text-sm mt-1">{filtered.length} catalysts in window</p>
-      </div>
+    <div className="space-y-6">
+      <header>
+        <p className="font-mono text-xs text-slate-500">Registry snapshot {week} · studies with a U.S. site in the nine PFM modalities</p>
+        <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Upcoming catalysts</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+          Trial events in the next {horizon} months: {completions.toLocaleString()} primary completions and {starts.toLocaleString()} planned starts{industry ? ' from industry sponsors' : ''}, {late.toLocaleString()} of them Phase 3 or Phase 2/3. A primary completion is when results come in and the sponsor plans its next study.
+        </p>
+      </header>
 
-      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-4 flex flex-wrap gap-3">
-        <div className="flex rounded-lg border border-slate-900/[0.08] overflow-hidden">
-          {(['6', '12', 'all'] as const).map(h => (
-            <button
-              key={h}
-              onClick={() => setHorizon(h)}
-              className={`px-4 py-2 text-sm font-medium transition-colors ${horizon === h ? 'bg-teal-800 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-            >
-              {h === 'all' ? 'All future' : `Next ${h} mo`}
-            </button>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-900/[0.08] bg-white p-3">
+        <div role="tablist" aria-label="Horizon" className="inline-flex rounded-lg border border-slate-900/10 p-0.5 text-sm">
+          {([3, 6, 12] as const).map((h) => (
+            <button key={h} role="tab" aria-selected={horizon === h} onClick={() => setHorizon(h)}
+              className={`rounded-md px-3 py-1 ${horizon === h ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'}`}>{h} months</button>
           ))}
         </div>
-        <select value={segment} onChange={e => setSegment(e.target.value)} className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-          <option value="all">All segments</option>
-          {SEGMENTS.map(s => <option key={s} value={s}>{s}</option>)}
+        <select id="catalyst-kind" aria-label="Event" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-sm text-slate-700">
+          <option value="all">All events</option><option value="completion">Primary completions</option><option value="start">Planned starts</option>
         </select>
-        <select value={tier} onChange={e => setTier(e.target.value)} className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-          <option value="all">All priorities</option>
-          {TIERS.map(t => <option key={t} value={t}>{t === 'Tier 1' ? 'Priority 1' : t === 'Tier 2' ? 'Priority 2' : t}</option>)}
+        <select id="catalyst-modality" aria-label="Modality" value={modality} onChange={(e) => setModality(e.target.value)} className="rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-sm text-slate-700">
+          <option value="all">All nine modalities</option>
+          {PFM_MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
+        <select id="catalyst-phase" aria-label="Phase" value={phase} onChange={(e) => setPhase(e.target.value)} className="rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-sm text-slate-700">
+          <option value="all">All phases</option>
+          {PHASES.map(([p]) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={industry} onChange={(e) => setIndustry(e.target.checked)} />Industry sponsors only</label>
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input id="catalyst-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search sponsor or study"
+            className="w-full rounded-lg border border-slate-900/10 py-2 pl-9 pr-3 text-sm focus:border-teal-600 focus:outline-none" />
+        </div>
       </div>
 
-      {grouped.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-900/[0.08] p-12 text-center">
-          <CalendarClock className="w-8 h-8 text-slate-300 mx-auto mb-3" />
-          <div className="text-sm text-slate-500">No catalysts match your filters.</div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {grouped.map(([month, items]) => {
-            const d = parseDateOnly(month + '-01');
-            return (
-              <div key={month} className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
-                <div className="px-5 py-3 bg-slate-50 border-b border-slate-900/[0.08] flex items-center gap-2">
-                  <CalendarClock className="w-4 h-4 text-teal-800" />
-                  <div className="font-medium text-slate-900 text-sm">
-                    {d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                  </div>
-                  <span className="ml-auto text-xs text-slate-500">{items.length} catalyst{items.length !== 1 ? 's' : ''}</span>
+      {months.length === 0 && <p className="rounded-xl border border-slate-900/[0.08] bg-white p-6 text-sm text-slate-500">No trial events match these filters.</p>}
+      {months.map((g) => (
+        <section key={g.key}>
+          <h2 className="mb-2 flex items-baseline gap-3 text-base font-medium text-slate-900">{g.label}<span className="font-mono text-xs font-normal text-slate-500">{filtered.filter((e) => e.date.startsWith(g.key)).length} events</span></h2>
+          <ul className="divide-y divide-slate-900/[0.05] rounded-xl border border-slate-900/[0.08] bg-white">
+            {g.items.map((e) => (
+              <li key={`${e.kind}-${e.nct_id}`} className="grid gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[96px_minmax(0,1fr)_200px]">
+                <div className="font-mono text-xs text-slate-500">{Number(e.date.slice(8, 10))} {MON[Number(e.date.slice(5, 7)) - 1].slice(0, 3)}<div className={e.kind === 'completion' ? 'text-teal-800' : 'text-amber-800'}>{KIND[e.kind]}</div></div>
+                <div className="min-w-0">
+                  <div className="font-medium text-slate-900">{e.sponsor_name}</div>
+                  <div className="text-slate-600">{e.study_title}</div>
                 </div>
-                <div className="divide-y divide-slate-900/[0.06]">
-                  {items.map(a => (
-                    <button key={a.id} onClick={() => onOpenAsset(a.id)} className="w-full flex items-center gap-4 px-5 py-3 hover:bg-slate-50 transition-colors text-left">
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-slate-900 truncate">{a.asset_name}</div>
-                        <div className="text-xs text-slate-500 truncate">{a.company_name} · {a.key_upcoming_catalyst || 'Milestone'}</div>
-                      </div>
-                      <div className="text-xs text-slate-500">{parseDateOnly(a.catalyst_date!).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
-                      <SegmentBadge segment={a.segment} />
-                      <TierBadge tier={a.commercial_priority_tier} />
-                    </button>
-                  ))}
+                <div className="text-xs leading-5 text-slate-500">
+                  {e.modality}<br />{phaseLabel(e.phase)} · {statusLabel(e.status)}{e.rare ? ' · rare' : ''}<br />
+                  <a href={e.source_url ?? `https://clinicaltrials.gov/study/${e.nct_id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono hover:text-teal-800">{e.nct_id}<ExternalLink className="h-3 w-3" /></a>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {filtered.length > limit && (
+        <div className="text-center"><button onClick={() => setLimit((l) => l + 150)} className="text-sm text-teal-800 hover:text-teal-900">Show more ({(filtered.length - limit).toLocaleString()} left)</button></div>
       )}
+      <p className="text-xs leading-5 text-slate-500">
+        Source: ClinicalTrials.gov, registry snapshot {week}. Primary completions are active studies whose registered primary completion date falls in the window; planned starts are studies not yet recruiting with a registered start date in the window. Sponsors often update these dates late, so treat them as a planning window.
+      </p>
     </div>
   );
 }

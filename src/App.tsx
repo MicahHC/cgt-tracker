@@ -1,16 +1,11 @@
 import { useState } from 'react';
 import { Layout, PageKey } from './components/Layout';
-import { Dashboard } from './components/Dashboard';
 import { AssetsList } from './components/AssetsList';
 import { AssetDetail } from './components/AssetDetail';
 import { AssetEditForm } from './components/AssetEditForm';
 import { Companies } from './components/Companies';
-import { ScoringPage } from './components/ScoringPage';
-import { ChangeLogPage } from './components/ChangeLogPage';
-import { ScoreHistoryPage } from './components/ScoreHistoryPage';
 import { CatalystsPage } from './components/CatalystsPage';
 import { WeeklyBriefPage } from './components/WeeklyBriefPage';
-import { AbmAudiencePage } from './components/AbmAudiencePage';
 import { AdminPage } from './components/AdminPage';
 import { MarketDemandPage } from './components/MarketDemandPage';
 import { TrialsPage } from './components/TrialsPage';
@@ -20,10 +15,9 @@ import { useAuth } from './contexts/AuthContext';
 
 function initialPage(): PageKey {
   const requested = new URLSearchParams(window.location.search).get('view');
-  const pages: PageKey[] = ['dashboard', 'assets', 'companies', 'scoring', 'changelog', 'scorehistory', 'catalysts', 'weeklybrief', 'abmaudience', 'marketintelligence', 'trials', 'landscape', 'admin'];
+  const pages: PageKey[] = ['landscape', 'weeklybrief', 'trials', 'marketintelligence', 'companies', 'assets', 'catalysts', 'admin'];
   if (pages.includes(requested as PageKey)) return requested as PageKey;
-  // The PFM address opens on the trial landscape.
-  return window.location.hostname.startsWith('pfm.') ? 'landscape' : 'dashboard';
+  return 'landscape';
 }
 
 // Everything sits behind sign-in. A follow-up from an invite or reset link
@@ -55,14 +49,11 @@ function Workspace() {
 
   // Admins and analysts see edit and scoring controls; viewers get a read-only site.
   const canEdit = role === 'admin' || role === 'analyst';
-  // InspiroGene ABM audiences and engagement data are admin-only (see the
-  // 20261201180000 migration); everyone else never sees those controls.
-  const isAdmin = role === 'admin';
 
   function navigate(p: PageKey) {
     setPage(p);
     const url = new URL(window.location.href);
-    if (p === 'dashboard') url.searchParams.delete('view');
+    if (p === 'landscape') url.searchParams.delete('view');
     else url.searchParams.set('view', p);
     window.history.replaceState({}, '', url);
     setOpenAssetId(null);
@@ -92,20 +83,15 @@ function Workspace() {
       );
     }
     switch (page) {
-      case 'dashboard': return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} abm={isAdmin} />;
-      case 'assets': return <AssetsList onOpenAsset={openAsset} onCreateAsset={() => setCreatingAsset(true)} canEdit={canEdit} />;
-      case 'companies': return <Companies onOpenAsset={openAsset} canEdit={canEdit} />;
-      case 'scoring': return <ScoringPage />;
-      case 'changelog': return <ChangeLogPage onOpenAsset={openAsset} />;
-      case 'scorehistory': return <ScoreHistoryPage onOpenAsset={openAsset} />;
-      case 'catalysts': return <CatalystsPage onOpenAsset={openAsset} />;
-      case 'weeklybrief': return <WeeklyBriefPage onOpenAsset={openAsset} abm={isAdmin} />;
-      case 'abmaudience': return isAdmin ? <AbmAudiencePage /> : <Dashboard onNavigate={navigate} onOpenAsset={openAsset} abm={false} />;
-      case 'marketintelligence': return <MarketDemandPage />;
-      case 'trials': return <TrialsPage />;
       case 'landscape': return <LandscapePage />;
+      case 'weeklybrief': return <WeeklyBriefPage />;
+      case 'trials': return <TrialsPage />;
+      case 'marketintelligence': return <MarketDemandPage />;
+      case 'companies': return <Companies onOpenAsset={openAsset} canEdit={canEdit} />;
+      case 'assets': return <AssetsList onOpenAsset={openAsset} onCreateAsset={() => setCreatingAsset(true)} canEdit={canEdit} />;
+      case 'catalysts': return <CatalystsPage />;
       case 'admin': return <AdminPage />;
-      default: return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} abm={isAdmin} />;
+      default: return <LandscapePage />;
     }
   }
 

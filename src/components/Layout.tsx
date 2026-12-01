@@ -1,27 +1,20 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import {
-  LayoutDashboard, Package, Building2, ClipboardList,
-  CalendarClock, LogOut, Newspaper, Radar, FlaskConical, Activity
-} from 'lucide-react';
-import { fetchLatestBriefMeta, getLastSeenBriefSignature } from '../lib/weeklyBrief';
+import { Package, Building2, CalendarClock, LogOut, Newspaper, Radar, FlaskConical, Activity } from 'lucide-react';
 
 export type PageKey =
-  | 'dashboard' | 'assets' | 'companies' | 'scoring' | 'changelog'
-  | 'scorehistory' | 'catalysts' | 'weeklybrief' | 'abmaudience' | 'marketintelligence' | 'trials' | 'landscape' | 'admin';
+  | 'landscape' | 'weeklybrief' | 'trials' | 'marketintelligence' | 'companies' | 'assets' | 'catalysts' | 'admin';
 
-// ABM Audience, Scoring, Score History and Admin are hidden from navigation but
-// remain reachable by ?view= and from dashboard links.
+// Every page is built on clinical trial data. Admin (user management) is
+// reachable by ?view=admin but kept out of the navigation.
 const NAV: { key: PageKey; label: string; icon: typeof Newspaper }[] = [
   { key: 'landscape', label: 'Trial landscape', icon: Activity },
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'weeklybrief', label: 'Weekly brief', icon: Newspaper },
   { key: 'trials', label: 'Trials', icon: FlaskConical },
   { key: 'marketintelligence', label: 'Market intelligence', icon: Radar },
-  { key: 'assets', label: 'Assets', icon: Package },
   { key: 'companies', label: 'Companies', icon: Building2 },
+  { key: 'assets', label: 'Assets', icon: Package },
   { key: 'catalysts', label: 'Upcoming catalysts', icon: CalendarClock },
-  { key: 'changelog', label: 'Change log', icon: ClipboardList },
 ];
 
 interface LayoutProps {
@@ -32,31 +25,6 @@ interface LayoutProps {
 
 export function Layout({ currentPage, onNavigate, children }: LayoutProps) {
   const { profile, role, signOut } = useAuth();
-
-  const [briefBadge, setBriefBadge] = useState<number>(0);
-
-  useEffect(() => {
-    let active = true;
-    async function refresh() {
-      const { latestWeek, changeCount, scoreCount, signature } = await fetchLatestBriefMeta();
-      if (!active) return;
-      const lastSeen = getLastSeenBriefSignature();
-      if (latestWeek && signature && signature !== lastSeen) {
-        setBriefBadge(changeCount + scoreCount || 1);
-      } else {
-        setBriefBadge(0);
-      }
-    }
-    refresh();
-    const onSeen = () => setBriefBadge(0);
-    window.addEventListener('cgt:weekly-brief-seen', onSeen);
-    const interval = setInterval(refresh, 5 * 60 * 1000);
-    return () => {
-      active = false;
-      window.removeEventListener('cgt:weekly-brief-seen', onSeen);
-      clearInterval(interval);
-    };
-  }, []);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
@@ -69,7 +37,6 @@ export function Layout({ currentPage, onNavigate, children }: LayoutProps) {
           {NAV.map((item) => {
             const Icon = item.icon;
             const active = currentPage === item.key;
-            const showCount = item.key === 'weeklybrief' && briefBadge > 0;
             return (
               <button
                 key={item.key}
@@ -81,11 +48,6 @@ export function Layout({ currentPage, onNavigate, children }: LayoutProps) {
               >
                 <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-teal-700' : 'text-slate-400'}`} strokeWidth={1.5} />
                 <span className="flex-1 text-left">{item.label}</span>
-                {showCount && (
-                  <span className="font-mono text-xs tabular-nums text-teal-700" aria-label={`${briefBadge} new updates`}>
-                    {briefBadge > 99 ? '99+' : briefBadge} new
-                  </span>
-                )}
               </button>
             );
           })}

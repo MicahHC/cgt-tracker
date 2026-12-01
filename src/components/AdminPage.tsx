@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { CgtUser } from '../types/database';
 import { useAuth } from '../contexts/AuthContext';
-import { Users, Upload, BookOpen, ShieldAlert } from 'lucide-react';
+import { Users, Upload, ShieldAlert } from 'lucide-react';
 import { ImportWizard } from './ImportWizard';
-import { RubricPanel } from './RubricPanel';
 
-type AdminTab = 'import' | 'users' | 'rubric';
+type AdminTab = 'import' | 'users';
 
 export function AdminPage() {
   const { role } = useAuth();
@@ -32,12 +31,10 @@ export function AdminPage() {
       <div className="bg-white rounded-xl border border-slate-900/[0.08] p-1.5 inline-flex gap-1">
         <TabBtn active={tab === 'import'} onClick={() => setTab('import')} icon={Upload} label="Import" />
         <TabBtn active={tab === 'users'} onClick={() => setTab('users')} icon={Users} label="Users" />
-        <TabBtn active={tab === 'rubric'} onClick={() => setTab('rubric')} icon={BookOpen} label="Scoring rubric" />
       </div>
 
       {tab === 'import' && <ImportWizard />}
       {tab === 'users' && <UsersPanel />}
-      {tab === 'rubric' && <RubricPanel />}
     </div>
   );
 }

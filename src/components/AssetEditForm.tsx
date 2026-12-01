@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { CgtAsset, CgtCompany } from '../types/database';
 import { useAuth } from '../contexts/AuthContext';
-import { computeAllScores, REGULATORY_RUBRIC, COMMERCIAL_INFRA_RUBRIC, MARKET_ATTRACTIVENESS_RUBRIC } from '../lib/scoring';
-import { SEGMENTS, MANUFACTURING_STATUSES, MANUFACTURING_PATHWAYS, COMMERCIAL_BUILDOUTS, LIKELY_LAUNCH_18, CONFIDENCE_LEVELS } from '../lib/constants';
-import { X, Save, Loader2, Info } from 'lucide-react';
+import { computeAllScores } from '../lib/scoring';
+import { MANUFACTURING_STATUSES, MANUFACTURING_PATHWAYS } from '../lib/constants';
+import { X, Save, Loader2 } from 'lucide-react';
 import { trackerWeekLabel } from '../lib/weekLabels';
 
 interface Props {
@@ -177,72 +177,38 @@ export function AssetEditForm({ asset, initialCompanyId, onCancel, onSaved }: Pr
       {error && <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
 
       <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6 space-y-5">
-        <h2 className="font-medium text-slate-900">Basics</h2>
+        <h2 className="font-medium text-slate-900">Asset</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input label="Asset name" value={form.asset_name} onChange={v => update('asset_name', v as any)} required />
           <Select label="Company" value={form.company_id || ''} onChange={v => update('company_id', v as any)} options={companies.map(c => ({ value: c.id, label: c.company_name }))} required />
           <Input label="Modality" value={form.modality} onChange={v => update('modality', v as any)} />
-          <Select label="Segment" value={form.segment || 'Late Stage'} onChange={v => update('segment', v as any)} options={SEGMENTS.map(s => ({ value: s, label: s }))} />
           <Input label="Lead indication" value={form.lead_indication} onChange={v => update('lead_indication', v as any)} />
           <Input label="Target indication" value={form.target_indication} onChange={v => update('target_indication', v as any)} />
-          <Input label="Phase / regulatory status" value={form.phase_regulatory_status} onChange={v => update('phase_regulatory_status', v as any)} />
-          <Input label="Filing status" value={form.filing_status} onChange={v => update('filing_status', v as any)} />
-          <Input label="FDA designations" value={form.fda_designations} onChange={v => update('fda_designations', v as any)} />
-          <Input label="ClinicalTrials.gov ID" value={form.clinicaltrials_gov_id} onChange={v => update('clinicaltrials_gov_id', v as any)} />
-          <Input label="PDUFA date" type="date" value={form.pdufa_date || ''} onChange={v => update('pdufa_date', (v || null) as any)} />
-          <Input label="Catalyst date" type="date" value={form.catalyst_date || ''} onChange={v => update('catalyst_date', (v || null) as any)} />
-          <Input label="Key upcoming catalyst" value={form.key_upcoming_catalyst} onChange={v => update('key_upcoming_catalyst', v as any)} />
-          <Select label="Confidence level" value={form.confidence_level || 'Medium'} onChange={v => update('confidence_level', v as any)} options={CONFIDENCE_LEVELS.map(s => ({ value: s, label: s }))} />
         </div>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6 space-y-5">
-        <h2 className="font-medium text-slate-900">Score inputs (0-5)</h2>
+        <h2 className="font-medium text-slate-900">Clinical and regulatory</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <ScoreInput label="Regulatory" value={form.regulatory_score ?? 0} onChange={v => update('regulatory_score', v as any)} rubric={REGULATORY_RUBRIC} />
-          <ScoreInput label="Commercial Infrastructure" value={form.commercial_infrastructure_score ?? 0} onChange={v => update('commercial_infrastructure_score', v as any)} rubric={COMMERCIAL_INFRA_RUBRIC} />
-          <ScoreInput label="Market Attractiveness" value={form.market_attractiveness_score ?? 0} onChange={v => update('market_attractiveness_score', v as any)} rubric={MARKET_ATTRACTIVENESS_RUBRIC} />
+          <Input label="Phase / regulatory status" value={form.phase_regulatory_status} onChange={v => update('phase_regulatory_status', v as any)} />
+          <Input label="ClinicalTrials.gov ID" value={form.clinicaltrials_gov_id} onChange={v => update('clinicaltrials_gov_id', v as any)} />
+          <Input label="Filing status" value={form.filing_status} onChange={v => update('filing_status', v as any)} />
+          <Input label="FDA designations" value={form.fda_designations} onChange={v => update('fda_designations', v as any)} />
+          <Input label="PDUFA date" type="date" value={form.pdufa_date || ''} onChange={v => update('pdufa_date', (v || null) as any)} />
+          <Input label="Next clinical milestone" value={form.key_upcoming_catalyst} onChange={v => update('key_upcoming_catalyst', v as any)} />
+          <Input label="Milestone date" type="date" value={form.catalyst_date || ''} onChange={v => update('catalyst_date', (v || null) as any)} />
+          <Check label="Clinical hold" value={!!form.clinical_hold} onChange={v => update('clinical_hold', v as any)} />
         </div>
-
-        <div className="border-t border-slate-900/[0.06] pt-4">
-          <h3 className="font-medium text-slate-900 mb-2 text-sm">Overrides & hard caps</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Check label="Clinical hold (cap 30)" value={!!form.clinical_hold} onChange={v => update('clinical_hold', v as any)} />
-            <Check label="No manufacturing pathway (cap 40)" value={!!form.no_manufacturing_pathway} onChange={v => update('no_manufacturing_pathway', v as any)} />
-            <Check label="U.S. launch beyond 24 months (cap 50)" value={!!form.timeline_over_24_months} onChange={v => update('timeline_over_24_months', v as any)} />
-            <Check label="No US path (score 0, excluded)" value={!!form.no_us_path} onChange={v => update('no_us_path', v as any)} />
-          </div>
-        </div>
-
-        <div className="bg-teal-50 border border-teal-200 rounded-lg p-4 flex items-center gap-4">
-          <Info className="w-4 h-4 text-teal-800 flex-shrink-0" />
-          <div className="flex-1 text-sm">
-            <div>
-              <div className="text-xs text-teal-700 font-medium">Commercial readiness</div>
-              <div className="text-2xl font-medium text-slate-900">{preview.finalCommercial}</div>
-              <div className="text-xs text-slate-600">Tier: {preview.commercialTier || '—'}{preview.rawCommercial !== preview.finalCommercial ? ` (raw ${preview.rawCommercial})` : ''}</div>
-            </div>
-          </div>
-        </div>
+        <Textarea label="Clinical risk notes" value={form.regulatory_clinical_risk_notes} onChange={v => update('regulatory_clinical_risk_notes', v as any)} />
       </div>
 
       <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6 space-y-4">
-        <h2 className="font-medium text-slate-900">Commercial & Manufacturing</h2>
+        <h2 className="font-medium text-slate-900">Manufacturing</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Select label="Manufacturing status" value={form.manufacturing_status || 'Early'} onChange={v => update('manufacturing_status', v as any)} options={MANUFACTURING_STATUSES.map(s => ({ value: s, label: s }))} />
           <Select label="Manufacturing pathway" value={form.manufacturing_pathway || 'Unclear'} onChange={v => update('manufacturing_pathway', v as any)} options={MANUFACTURING_PATHWAYS.map(s => ({ value: s, label: s }))} />
-          <Select label="Commercial buildout" value={form.commercial_buildout_status || 'Minimal'} onChange={v => update('commercial_buildout_status', v as any)} options={COMMERCIAL_BUILDOUTS.map(s => ({ value: s, label: s }))} />
-          <Select label="Likely US launch within 18 months" value={form.likely_us_launch_within_24_months || 'No'} onChange={v => update('likely_us_launch_within_24_months', v as any)} options={LIKELY_LAUNCH_18.map(s => ({ value: s, label: s }))} />
-          <Input label="US commercialization window" value={form.us_commercialization_window} onChange={v => update('us_commercialization_window', v as any)} />
-          <Input label="Distribution model" value={form.distribution_model} onChange={v => update('distribution_model', v as any)} />
-          <Input label="Treatment network status" value={form.treatment_network_status} onChange={v => update('treatment_network_status', v as any)} />
         </div>
         <Textarea label="CMC / manufacturing risk notes" value={form.manufacturing_cmc_risk_notes} onChange={v => update('manufacturing_cmc_risk_notes', v as any)} />
-        <Textarea label="Commercial readiness signals" value={form.commercial_readiness_signals} onChange={v => update('commercial_readiness_signals', v as any)} />
-        <Textarea label="Regulatory / clinical risk notes" value={form.regulatory_clinical_risk_notes} onChange={v => update('regulatory_clinical_risk_notes', v as any)} />
-        <Textarea label="Market access complexity" value={form.market_access_complexity_notes} onChange={v => update('market_access_complexity_notes', v as any)} />
-        <Textarea label="Key executive hires / changes" value={form.key_executive_hires_changes} onChange={v => update('key_executive_hires_changes', v as any)} />
-        <Textarea label="Latest material update" value={form.latest_material_update} onChange={v => update('latest_material_update', v as any)} />
       </div>
     </div>
   );
@@ -287,27 +253,3 @@ function Check({ label, value, onChange }: { label: string; value: boolean; onCh
   );
 }
 
-function ScoreInput({ label, value, onChange, rubric }: { label: string; value: number; onChange: (v: number) => void; rubric: Record<number, string> }) {
-  return (
-    <div>
-      <label className="block text-xs font-medium text-slate-600 mb-1">{label} <span className="text-slate-400">({value}/5)</span></label>
-      <div className="flex gap-1">
-        {[0, 1, 2, 3, 4, 5].map(n => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => onChange(n)}
-            className={`flex-1 py-1.5 text-sm font-medium rounded border transition-colors ${
-              value === n
-                ? 'bg-teal-800 text-white border-teal-600'
-                : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300'
-            }`}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className="text-xs text-slate-500 mt-1">{rubric[value]}</div>
-    </div>
-  );
-}

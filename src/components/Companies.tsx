@@ -1,460 +1,246 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, ExternalLink, Loader2, Search } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { useRealtimeRefresh } from '../lib/useRealtimeRefresh';
-import { CgtAsset, CgtAssetSource, CgtCompany, Tier } from '../types/database';
-import { Building2, Plus, ExternalLink, Search, X, Save, Gauge, ArrowUpDown, Filter } from 'lucide-react';
-import { SegmentBadge, TierBadge, FlagBadge } from './ui/Badge';
-import { companyPriority } from '../lib/commercialization';
-import { ScoreAssetModal } from './ScoreAssetModal';
-import { NewCompanyScoreModal } from './NewCompanyScoreModal';
+import { ACTIVE_STATUSES as ACTIVE, PFM_MODALITIES, monthYear, phaseLabel, statusLabel } from '../lib/trials';
+
+// Companies, built from ClinicalTrials.gov: every industry sponsor with a study
+// in the nine PFM modalities in the latest complete snapshot, merged with the
+// companies tracked in this tool. Sponsor names are matched on a normalized
+// key, so "Novartis" and "Novartis Pharmaceuticals" are one company.
 
 interface Props {
   onOpenAsset: (id: string) => void;
-  canEdit: boolean;
+  canEdit?: boolean;
 }
 
-export function Companies({ onOpenAsset, canEdit }: Props) {
-  const [companies, setCompanies] = useState<CgtCompany[]>([]);
-  const [assets, setAssets] = useState<CgtAsset[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<CgtCompany | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [scoringAsset, setScoringAsset] = useState<CgtAsset | null>(null);
-  const [scoringSources, setScoringSources] = useState<CgtAssetSource[]>([]);
-  const [newCompanyOpen, setNewCompanyOpen] = useState(false);
-  const [segmentFilter, setSegmentFilter] = useState<string>('all');
-  const [tierFilter, setTierFilter] = useState<string>('all');
-  const [phaseFilter, setPhaseFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<string>('score-desc');
+type Company = {
+  k: string; name: string; company_id: string | null; tracked_assets: number; sponsor_names: string[];
+  studies: number; active: number; recruiting: number; not_yet: number; p1: number; p2: number; p3: number;
+  starts12: number; due12: number; next_completion: string | null; rare: number; top_modality: string | null; modalities: string[];
+};
+type Study = {
+  nct_id: string; study_title: string; sponsor_name: string; modality: string; phase: string | null; overall_status: string;
+  study_start_date: string | null; primary_completion_date: string | null; therapeutic_area_group: string | null; source_url: string | null;
+};
+type SortKey = 'name' | 'active' | 'recruiting' | 'p1' | 'p2' | 'p3' | 'due12' | 'next_completion' | 'starts12';
 
-  async function openScoring(asset: CgtAsset) {
-    const { data } = await supabase.from('cgt_asset_sources').select('*').eq('asset_id', asset.id).order('source_date', { ascending: false });
-    setScoringSources((data as CgtAssetSource[]) || []);
-    setScoringAsset(asset);
-  }
+const PAGE = 50;
 
-  useEffect(() => { load(); }, []);
-
-  useRealtimeRefresh(['cgt_companies', 'cgt_assets'], () => load());
-
-  async function load() {
-    setLoading(true);
-    const [{ data: c }, { data: a }] = await Promise.all([
-      supabase.from('cgt_companies').select('*').order('company_name'),
-      supabase.from('cgt_assets').select('*'),
-    ]);
-    setCompanies((c as CgtCompany[]) || []);
-    setAssets((a as CgtAsset[]) || []);
-    setLoading(false);
-  }
-
-  const phaseBucket = (s: string): string => {
-    const t = (s || '').toLowerCase();
-    if (!t) return 'Unknown';
-    if (t.includes('approv')) return 'Approved';
-    if (t.includes('bla') || t.includes('nda') || t.includes('filed') || t.includes('filing')) return 'Filed';
-    if (t.includes('phase 3') || t.includes('phase iii') || t.includes('phase 2/3')) return 'Phase 3';
-    if (t.includes('phase 2') || t.includes('phase ii') || t.includes('phase 1/2')) return 'Phase 2';
-    if (t.includes('phase 1') || t.includes('phase i')) return 'Phase 1';
-    if (t.includes('preclin') || t.includes('ind')) return 'Preclinical/IND';
-    if (t.includes('discontinu') || t.includes('withdraw')) return 'Discontinued';
-    return 'Other';
-  };
-
-  const tierRank: Record<string, number> = { 'Tier 1': 4, 'Tier 2': 3, 'Watchlist': 2, 'Deprioritized': 1 };
-  const phaseRank: Record<string, number> = {
-    'Approved': 7, 'Filed': 6, 'Phase 3': 5, 'Phase 2': 4, 'Phase 1': 3,
-    'Preclinical/IND': 2, 'Other': 1, 'Unknown': 0, 'Discontinued': -1,
-  };
-  const segmentRank: Record<string, number> = { 'On-Market': 3, 'Late Stage': 2, 'Early Stage': 1 };
-
-  const rows = companies.map(c => {
-    const own = assets.filter(a => a.company_id === c.id);
-    const scoreField: 'final_commercial_score' = 'final_commercial_score';
-    const scoreLabel = 'CRS';
-    const scores = own.map(a => (a[scoreField] as number) ?? 0).filter(s => s > 0);
-    const topScore = scores.length ? Math.max(...scores) : null;
-    const topAsset = own.slice().sort((a, b) => ((b[scoreField] as number) ?? 0) - ((a[scoreField] as number) ?? 0))[0];
-    const priority = companyPriority(own);
-    const topTier: Tier = c.status?.toLowerCase() === 'excluded' ? 'Excluded' : priority === 'Priority 1' ? 'Tier 1' : priority === 'Priority 2' ? 'Tier 2' : 'Watchlist';
-    const tier1 = own.filter(a => companyPriority([a]) === 'Priority 1').length;
-    const topSegment = topAsset?.segment || (own[0]?.segment ?? '');
-    const anyHold = own.some(a => a.clinical_hold);
-    const topPhase = own.length
-      ? own.map(a => phaseBucket(a.phase_regulatory_status)).sort((a, b) => (phaseRank[b] ?? 0) - (phaseRank[a] ?? 0))[0]
-      : 'Unknown';
-    return { company: c, own, scoreField, scoreLabel, topScore, topAsset, topTier, tier1, topSegment, anyHold, topPhase };
-  });
-
-  const filtered = rows.filter(r => {
-    const c = r.company;
-    // Excluded records are cleanup leftovers (duplicates, academic false positives).
-    if (c.status?.toLowerCase() === 'excluded') return false;
-    if (search && !(
-      c.company_name.toLowerCase().includes(search.toLowerCase()) ||
-      (c.parent_company || '').toLowerCase().includes(search.toLowerCase())
-    )) return false;
-    if (segmentFilter === 'launch24' && r.topTier !== 'Tier 1' && r.topTier !== 'Tier 2') return false;
-    if (segmentFilter !== 'all' && segmentFilter !== 'launch24' && r.topSegment !== segmentFilter) return false;
-    if (tierFilter !== 'all' && r.topTier !== tierFilter) return false;
-    if (phaseFilter !== 'all' && r.topPhase !== phaseFilter) return false;
-    if (statusFilter === 'active' && r.anyHold) return false;
-    if (statusFilter === 'hold' && !r.anyHold) return false;
-    return true;
-  });
-
-  const sorted = filtered.slice().sort((a, b) => {
-    switch (sortBy) {
-      case 'name-asc': return a.company.company_name.localeCompare(b.company.company_name);
-      case 'name-desc': return b.company.company_name.localeCompare(a.company.company_name);
-      case 'score-asc': return (a.topScore ?? -1) - (b.topScore ?? -1);
-      case 'score-desc': return (b.topScore ?? -1) - (a.topScore ?? -1);
-      case 'tier': return (tierRank[b.topTier || ''] ?? 0) - (tierRank[a.topTier || ''] ?? 0);
-      case 'phase': return (phaseRank[b.topPhase] ?? 0) - (phaseRank[a.topPhase] ?? 0);
-      case 'segment': return (segmentRank[b.topSegment] ?? 0) - (segmentRank[a.topSegment] ?? 0);
-      case 'status': return Number(a.anyHold) - Number(b.anyHold);
-      default: return 0;
-    }
-  });
-
-  const activeFilters = [segmentFilter, tierFilter, phaseFilter, statusFilter].filter(v => v !== 'all').length;
-
-  const phaseOptions = ['Approved', 'Filed', 'Phase 3', 'Phase 2', 'Phase 1', 'Preclinical/IND', 'Discontinued', 'Other', 'Unknown'];
-
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
-
-  if (selected) {
-    const companyAssets = assets.filter(a => a.company_id === selected.id);
-    return (
-      <>
-        <CompanyDetail
-          company={selected}
-          assets={companyAssets}
-          onBack={() => setSelected(null)}
-          onOpenAsset={onOpenAsset}
-          canEdit={canEdit}
-          onScoreAsset={openScoring}
-          onChange={() => { load(); }}
-        />
-        {scoringAsset && (
-          <ScoreAssetModal
-            asset={scoringAsset}
-            existingSources={scoringSources}
-            onClose={() => setScoringAsset(null)}
-            onSaved={() => { setScoringAsset(null); load(); }}
-          />
-        )}
-      </>
-    );
-  }
-
-  return (
-    <>
-    <div className="space-y-5">
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Companies</h1>
-          <p className="text-slate-500 text-sm mt-1">{companies.length} companies · {assets.length} assets</p>
-        </div>
-        {canEdit && <div className="flex items-center gap-2">
-          <button
-            onClick={() => setNewCompanyOpen(true)}
-            className="flex h-10 items-center gap-2 rounded-lg bg-teal-800 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-900"
-          >
-            <Gauge className="w-4 h-4" /> Score a company
-          </button>
-          <button onClick={() => setAdding(true)} className="flex items-center gap-2 px-4 py-2.5 border border-slate-300 text-slate-700 bg-white rounded-lg font-medium hover:bg-slate-50">
-            <Plus className="w-4 h-4" /> Add company
-          </button>
-        </div>}
-      </div>
-
-      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-4 space-y-3">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search companies..."
-            className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 pr-1">
-            <Filter className="w-3.5 h-3.5" /> Filter
-          </div>
-          <FilterSelect value={segmentFilter} onChange={setSegmentFilter} options={[
-            { v: 'all', l: 'All segments' },
-            { v: 'Late Stage', l: 'Late Stage' },
-            { v: 'Early Stage', l: 'Early Stage' },
-            { v: 'On-Market', l: 'On-Market' },
-            { v: 'launch24', l: 'Priority 1 or 2' },
-          ]} />
-          <FilterSelect value={tierFilter} onChange={setTierFilter} options={[
-            { v: 'all', l: 'All priorities' },
-            { v: 'Tier 1', l: 'Priority 1' },
-            { v: 'Tier 2', l: 'Priority 2' },
-            { v: 'Watchlist', l: 'Watchlist' },
-            { v: 'Deprioritized', l: 'Deprioritized' },
-          ]} />
-          <FilterSelect value={phaseFilter} onChange={setPhaseFilter} options={[
-            { v: 'all', l: 'All phases' },
-            ...phaseOptions.map(p => ({ v: p, l: p })),
-          ]} />
-          <FilterSelect value={statusFilter} onChange={setStatusFilter} options={[
-            { v: 'all', l: 'Active & hold' },
-            { v: 'active', l: 'Active only' },
-            { v: 'hold', l: 'On hold' },
-          ]} />
-          {activeFilters > 0 && (
-            <button
-              onClick={() => { setSegmentFilter('all'); setTierFilter('all'); setPhaseFilter('all'); setStatusFilter('all'); }}
-              className="text-xs font-medium text-teal-700 hover:text-teal-800 underline underline-offset-2"
-            >
-              Clear ({activeFilters})
-            </button>
-          )}
-          <div className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <ArrowUpDown className="w-3.5 h-3.5" /> Sort
-          </div>
-          <FilterSelect value={sortBy} onChange={setSortBy} options={[
-            { v: 'score-desc', l: 'Score (high to low)' },
-            { v: 'score-asc', l: 'Score (low to high)' },
-            { v: 'tier', l: 'Tier (best first)' },
-            { v: 'phase', l: 'Phase (most advanced)' },
-            { v: 'segment', l: 'Segment' },
-            { v: 'status', l: 'Status (active first)' },
-            { v: 'name-asc', l: 'Name (A–Z)' },
-            { v: 'name-desc', l: 'Name (Z–A)' },
-          ]} />
-        </div>
-      </div>
-
-      {adding && (
-        <CompanyEdit onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {sorted.map(r => {
-          const { company: c, own, scoreLabel, topScore, topAsset, topTier, tier1, anyHold, topPhase } = r;
-          return (
-            <div
-              key={c.id}
-              className="group relative flex flex-col rounded-2xl border border-slate-900/[0.08] bg-white p-5 transition-colors hover:border-slate-900/20"
-            >
-              <button onClick={() => setSelected(c)} className="w-full flex-1 text-left">
-                <div className="flex items-start gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-slate-900">{c.company_name}</div>
-                    <div className="truncate text-xs text-slate-500">{c.parent_company || c.hq_country || 'Location not recorded'}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-mono text-2xl font-medium leading-none tabular-nums text-slate-900">{topScore ?? '–'}</div>
-                    <div className="mt-1 text-xs text-slate-500">{scoreLabel}</div>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
-                  <span><span className="font-mono tabular-nums text-slate-900">{own.length}</span> {own.length === 1 ? 'asset' : 'assets'}</span>
-                  {topTier && <TierBadge tier={topTier} />}
-                  {tier1 > 0 && <span><span className="font-mono tabular-nums text-slate-900">{tier1}</span> Priority 1</span>}
-                  {topPhase && topPhase !== 'Unknown' && <span>{topPhase}</span>}
-                  {anyHold && <FlagBadge label="Clinical hold" />}
-                </div>
-              </button>
-              {canEdit && topAsset && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); openScoring(topAsset); }}
-                  className="mt-4 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 -ml-2 text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-teal-800"
-                >
-                  <Gauge className="h-4 w-4" strokeWidth={1.5} />
-                  {topAsset.last_reviewed_at ? 'Rescore' : 'Score'} {own.length > 1 ? 'top asset' : 'asset'}
-                </button>
-              )}
-            </div>
-          );
-        })}
-        {sorted.length === 0 && (
-          <div className="col-span-full bg-white rounded-xl border border-slate-900/[0.08] p-10 text-center text-sm text-slate-500">
-            No companies match the current filters.
-          </div>
-        )}
-      </div>
-    </div>
-    {newCompanyOpen && (
-      <NewCompanyScoreModal
-        onCancel={() => setNewCompanyOpen(false)}
-        onCreated={async (asset) => {
-          setNewCompanyOpen(false);
-          await load();
-          await openScoring(asset);
-        }}
-      />
-    )}
-    {scoringAsset && (
-      <ScoreAssetModal
-        asset={scoringAsset}
-        existingSources={scoringSources}
-        onClose={() => setScoringAsset(null)}
-        onSaved={() => { setScoringAsset(null); load(); }}
-      />
-    )}
-    </>
-  );
-}
-
-function CompanyDetail({ company, assets, onBack, onOpenAsset, canEdit, onScoreAsset, onChange }: {
-  company: CgtCompany;
-  assets: CgtAsset[];
-  onBack: () => void;
-  onOpenAsset: (id: string) => void;
-  canEdit: boolean;
-  onScoreAsset: (asset: CgtAsset) => void;
-  onChange: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-
-  if (editing) {
-    return <CompanyEdit company={company} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onChange(); }} />;
-  }
-
-  return (
-    <div className="space-y-5">
-      <button onClick={onBack} className="text-sm text-slate-600 hover:text-slate-900">← Back to companies</button>
-      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-teal-100 flex items-center justify-center">
-              <Building2 className="w-5 h-5 text-teal-700" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">{company.company_name}</h1>
-              <div className="text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-3">
-                {company.ticker && <span className="font-mono">{company.ticker}</span>}
-                {company.parent_company && <span>· Parent: {company.parent_company}</span>}
-                {company.hq_country && <span>· {company.hq_country}</span>}
-                {company.website && (
-                  <a href={company.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-teal-800 hover:underline">
-                    Website <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </div>
-              {company.notes && <div className="mt-2 text-sm text-slate-700 whitespace-pre-wrap max-w-2xl">{company.notes}</div>}
-            </div>
-          </div>
-          {canEdit && (
-            <button onClick={() => setEditing(true)} className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg hover:bg-slate-50">Edit</button>
-          )}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-900/[0.08] font-medium text-slate-900 text-sm">Linked assets ({assets.length})</div>
-        <div className="divide-y divide-slate-900/[0.06]">
-          {assets.length === 0 && <div className="px-5 py-8 text-sm text-slate-400 text-center">No assets for this company.</div>}
-          {assets.map(a => (
-            <div key={a.id} className="w-full px-5 py-3 hover:bg-slate-50 transition-colors flex items-center gap-4">
-              <button onClick={() => onOpenAsset(a.id)} className="flex-1 min-w-0 text-left">
-                <div className="font-medium text-slate-900">{a.asset_name}</div>
-                <div className="text-xs text-slate-500 truncate">{a.lead_indication || a.target_indication} · {a.modality}</div>
-              </button>
-              <SegmentBadge segment={a.segment} />
-              <div className="text-center min-w-[56px]">
-                <div className="text-xs font-medium text-slate-500 leading-none">
-                  CRS
-                </div>
-                <div className="text-sm font-medium text-slate-900 leading-tight">
-                  {a.final_commercial_score}
-                </div>
-                <TierBadge tier={a.commercial_priority_tier} />
-              </div>
-              {canEdit && <button
-                onClick={() => onScoreAsset(a)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-900/10 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                <Gauge className="w-3.5 h-3.5" /> {a.last_reviewed_at ? 'Rescore' : 'Score'}
-              </button>}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CompanyEdit({ company, onCancel, onSaved }: { company?: CgtCompany; onCancel: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState<Partial<CgtCompany>>(company || { segment_default: 'Late Stage' });
-  const [saving, setSaving] = useState(false);
+export function Companies({ onOpenAsset }: Props) {
+  const [rows, setRows] = useState<Company[] | null>(null);
+  const [week, setWeek] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [modality, setModality] = useState('all');
+  const [activeOnly, setActiveOnly] = useState(true);
+  const [trackedOnly, setTrackedOnly] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'active', dir: -1 });
+  const [limit, setLimit] = useState(PAGE);
+  const [open, setOpen] = useState<string | null>(null);
 
-  async function save() {
-    if (!form.company_name) { setError('Company name required'); return; }
-    setSaving(true);
-    setError(null);
-    try {
-      if (company) {
-        await supabase.from('cgt_companies').update({ ...form, updated_at: new Date().toISOString() }).eq('id', company.id);
-      } else {
-        await supabase.from('cgt_companies').insert(form);
-      }
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Save failed');
-    } finally {
-      setSaving(false);
-    }
-  }
+  useEffect(() => {
+    supabase.rpc('pfm_companies').then(({ data, error: e }) => {
+      if (e) { setError(e.message); return; }
+      setRows(data.companies as Company[]);
+      setWeek(data.snapshot_week);
+    });
+  }, []);
+
+  const filtered = useMemo(() => {
+    if (!rows) return [];
+    const q = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (activeOnly && r.active === 0) return false;
+      if (trackedOnly && !r.company_id) return false;
+      if (modality !== 'all' && !r.modalities.includes(modality)) return false;
+      if (q && !`${r.name} ${r.sponsor_names.join(' ')}`.toLowerCase().includes(q)) return false;
+      return true;
+    }).sort((a, b) => {
+      const { key, dir } = sort;
+      if (key === 'name') return dir * a.name.localeCompare(b.name);
+      if (key === 'next_completion') return dir * ((a.next_completion ?? '9999') < (b.next_completion ?? '9999') ? -1 : a.next_completion === b.next_completion ? 0 : 1);
+      return dir * ((a[key] as number) - (b[key] as number)) || a.name.localeCompare(b.name);
+    });
+  }, [rows, search, modality, activeOnly, trackedOnly, sort]);
+
+  useEffect(() => setLimit(PAGE), [search, modality, activeOnly, trackedOnly, sort]);
+
+  if (error) return <p className="text-sm text-red-800">Companies could not load: {error}</p>;
+  if (!rows) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading companies</div>;
+
+  const withActive = rows.filter((r) => r.active > 0).length;
+  const sortBy = (key: SortKey) => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : key === 'name' || key === 'next_completion' ? 1 : -1 }));
+  const th = (key: SortKey, label: string, right = true) => (
+    <th className={`px-3 py-3 font-normal ${right ? 'text-right' : 'text-left'}`}>
+      <button onClick={() => sortBy(key)} className={`hover:text-slate-900 ${sort.key === key ? 'text-slate-900' : ''}`}>
+        {label}{sort.key === key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
+      </button>
+    </th>
+  );
 
   return (
-    <div className="bg-white rounded-xl border border-slate-900/[0.08] p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-medium text-slate-900">{company ? 'Edit company' : 'Add company'}</h2>
-        <button onClick={onCancel} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>
+    <div className="space-y-6">
+      <header>
+        <p className="font-mono text-xs text-slate-500">Registry snapshot {week} · industry sponsors in the nine PFM modalities</p>
+        <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Companies</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+          {withActive.toLocaleString()} companies sponsor active studies with a U.S. site in the nine modalities. Each row counts that company's studies by status and phase, and when their primary completions fall. Select a company to see its studies.
+        </p>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-900/[0.08] bg-white p-3">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input id="company-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search companies"
+            className="w-full rounded-lg border border-slate-900/10 py-2 pl-9 pr-3 text-sm focus:border-teal-600 focus:outline-none" />
+        </div>
+        <select id="company-modality" aria-label="Modality" value={modality} onChange={(e) => setModality(e.target.value)} className="rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-sm text-slate-700">
+          <option value="all">All nine modalities</option>
+          {PFM_MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />With active studies</label>
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={trackedOnly} onChange={(e) => setTrackedOnly(e.target.checked)} />Has tracked assets</label>
+        <span className="ml-auto font-mono text-xs text-slate-500">{filtered.length.toLocaleString()} companies</span>
       </div>
-      {error && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</div>}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <Inp label="Company name *" value={form.company_name} onChange={v => setForm({ ...form, company_name: v })} />
-        <Inp label="Parent company" value={form.parent_company} onChange={v => setForm({ ...form, parent_company: v })} />
-        <Inp label="HQ country" value={form.hq_country} onChange={v => setForm({ ...form, hq_country: v })} />
-        <Inp label="Ticker" value={form.ticker} onChange={v => setForm({ ...form, ticker: v })} />
-        <Inp label="Website" value={form.website} onChange={v => setForm({ ...form, website: v })} />
-        <Inp label="Default segment" value={form.segment_default} onChange={v => setForm({ ...form, segment_default: v })} />
+
+      <div className="overflow-x-auto rounded-xl border border-slate-900/[0.08] bg-white">
+        <table className="w-full min-w-[980px] text-sm">
+          <thead className="border-b border-slate-900/[0.08] text-xs text-slate-500">
+            <tr>
+              {th('name', 'Company', false)}
+              {th('active', 'Active')}
+              {th('recruiting', 'Recruiting')}
+              {th('p1', 'Phase 1')}
+              {th('p2', 'Phase 2')}
+              {th('p3', 'Phase 3')}
+              {th('due12', 'Completing, 12 mo')}
+              {th('next_completion', 'Next completion')}
+              {th('starts12', 'Starts, 12 mo')}
+              <th className="px-3 py-3 text-left font-normal">Main modality</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.slice(0, limit).map((r) => (
+              <Fragment key={r.k}>
+                <tr onClick={() => setOpen(open === r.k ? null : r.k)} className="cursor-pointer border-b border-slate-900/[0.05] hover:bg-slate-50">
+                  <td className="px-3 py-2.5">
+                    <div className="flex items-center gap-2 text-slate-900">
+                      {open === r.k ? <ChevronDown className="h-3.5 w-3.5 text-slate-400" /> : <ChevronRight className="h-3.5 w-3.5 text-slate-400" />}
+                      <span className="font-medium">{r.name}</span>
+                    </div>
+                    {r.tracked_assets > 0 && <div className="pl-[22px] font-mono text-xs text-slate-500">{r.tracked_assets} tracked asset{r.tracked_assets === 1 ? '' : 's'}</div>}
+                  </td>
+                  <Num v={r.active} strong />
+                  <Num v={r.recruiting} />
+                  <Num v={r.p1} />
+                  <Num v={r.p2} />
+                  <Num v={r.p3} />
+                  <Num v={r.due12} />
+                  <td className="px-3 py-2.5 text-right font-mono text-xs text-slate-600">{monthYear(r.next_completion)}</td>
+                  <Num v={r.starts12} />
+                  <td className="px-3 py-2.5 text-xs text-slate-600">{r.top_modality ?? '—'}</td>
+                </tr>
+                {open === r.k && (
+                  <tr className="border-b border-slate-900/[0.05] bg-slate-50/60">
+                    <td colSpan={10} className="px-3 py-4"><CompanyDetail company={r} week={week} onOpenAsset={onOpenAsset} /></td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+        {filtered.length > limit && (
+          <div className="border-t border-slate-900/[0.06] p-3 text-center">
+            <button onClick={() => setLimit((l) => l + PAGE)} className="text-sm text-teal-800 hover:text-teal-900">Show {Math.min(PAGE, filtered.length - limit)} more</button>
+          </div>
+        )}
+        {filtered.length === 0 && <p className="p-6 text-sm text-slate-500">No companies match these filters.</p>}
       </div>
-      <div>
-        <label className="block text-xs font-medium text-slate-600 mb-1">Notes</label>
-        <textarea value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} rows={3} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-      </div>
-      <div className="flex justify-end">
-        <button onClick={save} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900 disabled:opacity-50">
-          <Save className="w-4 h-4" /> Save
-        </button>
-      </div>
+
+      <p className="text-xs leading-5 text-slate-500">
+        Source: ClinicalTrials.gov, registry snapshot {week}, industry-sponsored studies with at least one U.S. site, classed into the nine PFM modalities. Active means recruiting, not yet recruiting, enrolling by invitation, or active but not recruiting. Phase counts are active studies; Phase 1 includes Phase 1/2 and Phase 2 includes Phase 2/3. Completion dates are as registered and are often sponsor estimates.
+      </p>
     </div>
   );
 }
 
-function FilterSelect({ value, onChange, options }: {
-  value: string;
-  onChange: (v: string) => void;
-  options: { v: string; l: string }[];
-}) {
-  return (
-    <select
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      className="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 hover:border-slate-400 focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-    >
-      {options.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
-    </select>
-  );
+function Num({ v, strong }: { v: number; strong?: boolean }) {
+  return <td className={`px-3 py-2.5 text-right font-mono tabular-nums ${v === 0 ? 'text-slate-300' : strong ? 'text-slate-900' : 'text-slate-600'}`}>{v}</td>;
 }
 
-function Inp({ label, value, onChange }: { label: string; value?: string | null; onChange: (v: string) => void }) {
+function CompanyDetail({ company, week, onOpenAsset }: { company: Company; week: string; onOpenAsset: (id: string) => void }) {
+  const [studies, setStudies] = useState<Study[] | null>(null);
+  const [assets, setAssets] = useState<{ id: string; asset_name: string; modality: string; phase_regulatory_status: string }[]>([]);
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    if (!company.sponsor_names.length) { setStudies([]); }
+    else {
+      supabase.from('cgt_trial_market_snapshots')
+        .select('nct_id, study_title, sponsor_name, modality, phase, overall_status, study_start_date, primary_completion_date, therapeutic_area_group, source_url')
+        .eq('snapshot_week', week).eq('sponsor_class', 'INDUSTRY').in('sponsor_name', company.sponsor_names).in('modality', PFM_MODALITIES)
+        .order('primary_completion_date', { ascending: true, nullsFirst: false }).limit(500)
+        .then(({ data }) => setStudies((data as Study[]) || []));
+    }
+    if (company.company_id) {
+      supabase.from('cgt_assets').select('id, asset_name, modality, phase_regulatory_status').eq('company_id', company.company_id).order('asset_name')
+        .then(({ data }) => setAssets(data || []));
+    }
+  }, [company, week]);
+
+  if (!studies) return <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading studies</div>;
+  const active = studies.filter((s) => ACTIVE.includes(s.overall_status));
+  const shown = showAll ? studies : active;
+
   return (
-    <div>
-      <label className="block text-xs font-medium text-slate-600 mb-1">{label}</label>
-      <input value={value || ''} onChange={e => onChange(e.target.value)} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+    <div className="space-y-4">
+      {company.sponsor_names.length > 1 && <p className="text-xs text-slate-500">Registered as {company.sponsor_names.join(', ')}</p>}
+      {assets.length > 0 && (
+        <div>
+          <div className="mb-1 text-xs text-slate-500">Tracked assets</div>
+          <div className="flex flex-wrap gap-2">
+            {assets.map((a) => (
+              <button key={a.id} onClick={() => onOpenAsset(a.id)} className="rounded-md border border-slate-900/10 bg-white px-2 py-1 text-left text-xs text-slate-700 hover:border-teal-600 hover:text-teal-800">
+                {a.asset_name}{a.modality ? <span className="text-slate-400"> · {a.modality}</span> : null}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {studies.length === 0 ? (
+        <p className="text-sm text-slate-500">No industry-sponsored studies with a U.S. site in the nine modalities in snapshot {week}.</p>
+      ) : (
+        <div>
+          <div className="mb-2 flex items-center gap-3 text-xs text-slate-500">
+            <span>{showAll ? `${studies.length} studies` : `${active.length} active studies`}, by primary completion</span>
+            {studies.length > active.length && (
+              <button onClick={() => setShowAll((v) => !v)} className="text-teal-800 hover:text-teal-900">{showAll ? 'Active only' : `Include ${studies.length - active.length} completed`}</button>
+            )}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-left text-slate-500">
+                <tr><th className="py-1 pr-3 font-normal">Study</th><th className="py-1 pr-3 font-normal">Modality</th><th className="py-1 pr-3 font-normal">Phase</th><th className="py-1 pr-3 font-normal">Status</th><th className="py-1 pr-3 font-normal">Start</th><th className="py-1 font-normal">Primary completion</th></tr>
+              </thead>
+              <tbody>
+                {shown.map((s) => (
+                  <tr key={s.nct_id} className="border-t border-slate-900/[0.05] align-top">
+                    <td className="py-1.5 pr-3 text-slate-800">
+                      <a href={s.source_url ?? `https://clinicaltrials.gov/study/${s.nct_id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-slate-500 hover:text-teal-800">{s.nct_id}<ExternalLink className="h-3 w-3" /></a>
+                      <div className="max-w-[460px]">{s.study_title}</div>
+                    </td>
+                    <td className="py-1.5 pr-3 text-slate-600">{s.modality}</td>
+                    <td className="py-1.5 pr-3 text-slate-600">{phaseLabel(s.phase)}</td>
+                    <td className="py-1.5 pr-3 text-slate-600">{statusLabel(s.overall_status)}</td>
+                    <td className="py-1.5 pr-3 font-mono text-slate-600">{monthYear(s.study_start_date)}</td>
+                    <td className="py-1.5 font-mono text-slate-600">{monthYear(s.primary_completion_date)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
