@@ -18,7 +18,12 @@ type Trial = {
 type Run = { week_start: string; week_end: string; pulled_at: string; registrations_total: number; in_scope: number; complete: boolean; through_date: string | null };
 type Week = { week_start: string; complete: boolean; through: string };
 type Extras = { status_changes: number; announced: number; ous_registrations: number };
-type TrendLine = { trend_key: string; statement: string; direction: string; change_pct: number | null; weeks: number };
+const WEEKLY_TRENDS = ['New registrations', 'Announcements'];
+type Weekly = {
+  news: { id: number; url: string; published_at: string; company: string | null; event_type: string; modality: string; link_status: string; kind: string }[];
+  readouts: { nct_id: string; date: string; sponsor_name: string; modality: string; phase: string | null; source_url: string | null }[];
+};
+type TrendLine = { trend_key: string; category: string; statement: string; direction: string; change_pct: number | null; weeks: number };
 type Brief = { run: Run | null; weeks: Week[]; trials: Trial[]; history: { week_start: string; modality: string; n: number; leads: number }[]; week_extras: Extras | null };
 
 const GOLD = '#a27c08';
@@ -60,9 +65,19 @@ export function FitBrief({ onNavigate }: { onNavigate?: (p: PageKey) => void }) 
   const [data, setData] = useState<Brief | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [trends, setTrends] = useState<TrendLine[]>([]);
+  const [weekly, setWeekly] = useState<Weekly>({ news: [], readouts: [] });
 
   useEffect(() => {
     supabase.rpc('trends').then(({ data: d }) => setTrends((d?.trends ?? []) as TrendLine[]));
+    Promise.all([supabase.rpc('us_signals'), supabase.rpc('trial_catalysts')]).then(([a, b]) => {
+      const today = b.data?.today ?? '';
+      const in30 = new Date(Date.parse(`${today}T00:00:00Z`) + 30 * 86400000).toISOString().slice(0, 10);
+      setWeekly({
+        news: a.data?.news ?? [],
+        readouts: (b.data?.events ?? []).filter((e: { kind: string; sponsor_class: string; phase: string; date: string }) => e.kind === 'completion' && e.sponsor_class === 'INDUSTRY'
+          && ['PHASE2', 'PHASE2, PHASE3', 'PHASE3'].includes(e.phase) && e.date <= in30),
+      });
+    });
   }, []);
 
   useEffect(() => {
@@ -73,10 +88,10 @@ export function FitBrief({ onNavigate }: { onNavigate?: (p: PageKey) => void }) 
   if (error) return <p className="text-sm text-red-800">The fit brief could not load: {error}</p>;
   if (!data) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading the fit brief</div>;
   if (!data.run) return <p className="rounded-2xl border border-slate-900/[0.08] bg-white p-6 text-sm text-slate-600">No fit brief has been captured yet. The first issue appears after the Monday capture runs.</p>;
-  return <Issue data={data} trends={trends} onWeek={setWeek} onNavigate={onNavigate} />;
+  return <Issue data={data} trends={trends} weekly={weekly} onWeek={setWeek} onNavigate={onNavigate} />;
 }
 
-function Issue({ data, trends, onWeek, onNavigate }: { data: Brief; trends: TrendLine[]; onWeek: (w: string) => void; onNavigate?: (p: PageKey) => void }) {
+function Issue({ data, trends, weekly, onWeek, onNavigate }: { data: Brief; trends: TrendLine[]; weekly: Weekly; onWeek: (w: string) => void; onNavigate?: (p: PageKey) => void }) {
   const { run, trials } = data as Brief & { run: Run };
   const leads = trials.filter((t) => t.disposition === 'lead');
   const caution = trials.filter((t) => t.disposition === 'caution');
@@ -88,7 +103,8 @@ function Issue({ data, trends, onWeek, onNavigate }: { data: Brief; trends: Tren
 
   return (
     <div>
-      <Summary data={data} run={run} leads={leads} caution={caution} aside={aside} p3={p3} pts={pts} trends={trends} onWeek={onWeek} onNavigate={onNavigate} />
+      <Summary data={data} run={run} leads={leads} caution={caution} aside={aside} p3={p3} pts={pts} trends={trends} readouts30={weekly.readouts.length} onWeek={onWeek} onNavigate={onNavigate} />
+      <ThisWeek run={run} trends={trends} weekly={weekly} />
 
       <Section title="By modality" sub="Every U.S. registration in the nine modalities this week">
         <Matrix trials={trials} history={data.history} week={run.week_start} />
@@ -279,8 +295,8 @@ function Angles({ leads }: { leads: Trial[] }) {
 // Headline and executive summary, written from the week's numbers every
 // issue: volume against the trailing average, what fit, the biggest mover,
 // the largest program, and the top running trend.
-function Summary({ data, run, leads, caution, aside, p3, pts, trends, onWeek, onNavigate }: {
-  data: Brief; run: Run; leads: Trial[]; caution: Trial[]; aside: Trial[]; p3: number; pts: number; trends: TrendLine[];
+function Summary({ data, run, leads, caution, aside, p3, pts, trends, readouts30, onWeek, onNavigate }: {
+  data: Brief; run: Run; leads: Trial[]; caution: Trial[]; aside: Trial[]; p3: number; pts: number; trends: TrendLine[]; readouts30: number;
   onWeek: (w: string) => void; onNavigate?: (p: PageKey) => void;
 }) {
   const earlier = [...new Set(data.history.map((h) => h.week_start))].filter((w) => w < run.week_start).sort().slice(-4);
@@ -292,7 +308,7 @@ function Summary({ data, run, leads, caution, aside, p3, pts, trends, onWeek, on
   const mover = [...byMod].filter((m) => m.n + m.avg >= 3).sort((a, b) => Math.abs(b.n - b.avg) - Math.abs(a.n - a.avg))[0];
   const biggest = [...leads].sort((a, b) => (b.enrollment ?? 0) - (a.enrollment ?? 0))[0];
   const vs = (now: number, prior: number | null) => prior === null ? '' : now > prior * 1.1 ? `, above the 4-week average of ${prior.toFixed(1)}` : now < prior * 0.9 ? `, below the 4-week average of ${prior.toFixed(1)}` : `, in line with the 4-week average of ${prior.toFixed(1)}`;
-  const trend = [...trends].filter((t) => t.change_pct !== null).sort((x, y) => Math.abs(y.change_pct ?? 0) - Math.abs(x.change_pct ?? 0))[0] ?? trends[0];
+  const trend = [...trends].filter((t) => t.change_pct !== null && WEEKLY_TRENDS.includes(t.category)).sort((x, y) => Math.abs(y.change_pct ?? 0) - Math.abs(x.change_pct ?? 0))[0];
   const sofar = run.complete ? '' : ' so far';
 
   const headline = `${leads.length} new U.S. trial${leads.length === 1 ? '' : 's'} fit Precision's profile${run.complete ? ' this week' : ' so far this week'}${topFit?.fit ? `, led by ${SHORT_MOD[topFit.k]} (${topFit.fit})` : ''}`;
@@ -301,6 +317,7 @@ function Summary({ data, run, leads, caution, aside, p3, pts, trends, onWeek, on
     `${leads.length} fit the profile${vs(leads.length, avgLeads)}: ${p3} in Phase 3, ${n0(pts)} planned patients${caution.length ? `, and ${caution.length} more held for caution` : ''}. ${aside.length} were set aside, mostly non-industry sponsors.`,
     mover && Math.abs(mover.n - mover.avg) >= 2 ? `${SHORT_MOD[mover.k]} moved most: ${mover.n} registrations against a 4-week average of ${mover.avg.toFixed(1)}.` : null,
     biggest ? `Largest program that fits: ${biggest.sponsor_name}, ${phase(biggest.phase)} in ${SHORT_MOD[biggest.modality].toLowerCase()}${biggest.enrollment ? `, ${n0(biggest.enrollment)} planned patients` : ''}.` : null,
+    readouts30 ? `${readouts30} industry Phase 2 and 3 readouts are due in the next 30 days.` : null,
     trend ? `Trend to watch: ${trend.statement.replace(/\.$/, '')}.` : null,
   ].filter(Boolean) as string[];
   const kpis: [string, string, boolean?][] = [
@@ -336,7 +353,7 @@ function Summary({ data, run, leads, caution, aside, p3, pts, trends, onWeek, on
               <button onClick={() => onNavigate?.('overview')} className="text-slate-700 hover:text-teal-800"><b className="font-mono font-medium">{data.week_extras.announced}</b> announced, not registered →</button>
               <button onClick={() => onNavigate?.('overview')} className="text-slate-700 hover:text-teal-800"><b className="font-mono font-medium">{data.week_extras.status_changes}</b> status changes →</button>
             </>}
-            <button onClick={() => onNavigate?.('overview')} className="font-medium text-teal-800 hover:text-teal-900">All trends →</button>
+            <button onClick={() => onNavigate?.('overview')} className="font-medium text-teal-800 hover:text-teal-900">Year-to-date trends →</button>
           </div>
         </div>
         <dl className="grid grid-cols-2 border-t border-slate-900/[0.08] bg-slate-50/60 lg:grid-cols-1 lg:border-l lg:border-t-0">
@@ -352,3 +369,51 @@ function Summary({ data, run, leads, caution, aside, p3, pts, trends, onWeek, on
   );
 }
 
+
+// Weekly items: the week's registration and announcement trends, Phase 2 and
+// 3 readouts due in the next 30 days, and announcements made during the week.
+function ThisWeek({ run, trends, weekly }: { run: Run; trends: TrendLine[]; weekly: Weekly }) {
+  const wt = trends.filter((t) => WEEKLY_TRENDS.includes(t.category));
+  const news = weekly.news.filter((n) => n.published_at.slice(0, 10) >= run.week_start && n.published_at.slice(0, 10) <= run.week_end);
+  const box = 'flex flex-col rounded-2xl border border-slate-900/[0.08] bg-white p-5';
+  const head = (l: string, n: number) => <div className="mb-3 flex items-baseline justify-between"><span className="text-[13px] text-slate-600">{l}</span><span className="font-mono text-xl tabular-nums text-slate-900">{n}</span></div>;
+  const empty = (t: string) => <p className="mt-auto pb-2 text-center text-sm text-slate-400">{t}</p>;
+  return (
+    <section className="mt-12">
+      <h3 className="text-lg font-medium text-slate-900">This week</h3>
+      <div className="mt-4 grid gap-6 lg:grid-cols-3">
+        <div className={box}>
+          {head('Weekly trends', wt.length)}
+          <ul className="space-y-2.5 text-sm">
+            {wt.map((t) => <li key={t.trend_key} className="text-slate-700"><span style={{ color: GOLD }}>{t.direction === 'down' ? '▼' : '▲'}</span> {t.statement}</li>)}
+          </ul>
+          {!wt.length && empty('No weekly registration or announcement trends.')}
+        </div>
+        <div className={box}>
+          {head('Readouts in the next 30 days', weekly.readouts.length)}
+          <ul className="space-y-2.5 text-sm">
+            {weekly.readouts.slice(0, 6).map((r) => (
+              <li key={r.nct_id} className="grid grid-cols-[48px_minmax(0,1fr)] gap-2">
+                <span className="font-mono text-xs text-slate-500">{day(r.date).replace(/ \d{4}$/, '')}</span>
+                <span className="min-w-0"><span className="block truncate text-slate-900">{r.sponsor_name}</span><span className="block truncate text-xs text-slate-500">{SHORT_MOD[r.modality]} · {phase(r.phase)} · <a href={r.source_url ?? `https://clinicaltrials.gov/study/${r.nct_id}`} target="_blank" rel="noreferrer" className="font-mono hover:text-slate-900">{r.nct_id}</a></span></span>
+              </li>
+            ))}
+          </ul>
+          {!weekly.readouts.length && empty('None due in the next 30 days.')}
+        </div>
+        <div className={box}>
+          {head('Announced this week', news.length)}
+          <ul className="space-y-2.5 text-sm">
+            {news.slice(0, 6).map((n) => (
+              <li key={n.id}>
+                <a href={n.url} target="_blank" rel="noreferrer" className="text-slate-900 hover:text-teal-800">{n.company ?? 'Company not named'}</a>
+                <span className="block text-xs text-slate-500">{({ ind_clearance: 'IND cleared', first_patient_dosed: 'First patient dosed', trial_initiated: 'Trial started', cta_approval: 'Trial application approved' } as Record<string, string>)[n.event_type]} · {SHORT_MOD[n.modality]}{n.link_status === 'registered' ? ' · now registered' : ''}{n.kind === 'quarterly update' ? ' · in quarterly results' : ''}</span>
+              </li>
+            ))}
+          </ul>
+          {!news.length && empty('No U.S. IND clearances, first dosings or trial starts announced this week.')}
+        </div>
+      </div>
+    </section>
+  );
+}
