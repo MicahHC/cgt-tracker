@@ -13,7 +13,7 @@ drop policy if exists "admins manage" on public.cgt_allowed_domains;
 create policy "admins manage" on public.cgt_allowed_domains for all to authenticated using (public.cgt_is_admin()) with check (public.cgt_is_admin());
 
 insert into public.cgt_allowed_domains (domain, label) values
-  ('precisionformedicine.com', 'Precision for Medicine'),
+  ('precisionmedicinegrp.com', 'Precision for Medicine'),
   ('supremeopti.com', 'Supreme Optimization')
 on conflict (domain) do nothing;
 

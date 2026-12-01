@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
 // Email domains that can create their own account (mirrors cgt_allowed_domains).
-export const ALLOWED_DOMAINS = ['precisionformedicine.com', 'supremeopti.com'];
+export const ALLOWED_DOMAINS = ['precisionmedicinegrp.com', 'supremeopti.com'];
 import type { CgtUser, UserRole } from '../types/database';
 
 interface AuthContextType {
