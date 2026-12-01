@@ -70,7 +70,7 @@ function App() {
       case 'catalysts': return <CatalystsPage onOpenAsset={openAsset} />;
       case 'weeklybrief': return <WeeklyBriefPage onOpenAsset={openAsset} />;
       case 'abmaudience': return <AbmAudiencePage />;
-      case 'marketintelligence': return <MarketDemandPage />;
+      case 'marketintelligence': return <MarketDemandPage onOpenTrials={() => navigate('trials')} />;
       case 'trials': return <TrialsPage />;
       case 'admin': return <AdminPage />;
       default: return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} />;

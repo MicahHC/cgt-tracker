@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { EChart } from './charts/EChart';
 import { axisBase, chartTheme, reducedMotion, rgba, tooltipBase, type TooltipParam } from './charts/chartTheme';
+import { PipelineGrid, type PipelineSelection } from './charts/PipelineGrid';
+import { ACTIVE, ALL_PFM, trialLinkParams } from '../lib/trialFilters';
 
 type Momentum = { modality: string; last12: number; prior12: number };
 type Sponsor = { sponsor_name: string; sponsor_class: string | null; starts: number; top_modality: string; modalities: number };
 type Cell = { modality: string; phase_group: string; n: number };
 type Summary = { snapshot_week: string; last12_from: string; last12_to: string; prior12_from: string; momentum: Momentum[]; sponsors: Sponsor[]; pipeline: Cell[]; active_total: number };
 
-const PHASES = ['Phase 1', 'Phase 1/2', 'Phase 2', 'Phase 2/3', 'Phase 3', 'Phase 4', 'Not phased'];
-const MODALITY_ORDER = ['Cell therapy', 'AAV & viral vector gene therapy', 'mAb & large-molecule biologic', 'Checkpoint inhibitor / IO', 'Antibody-drug conjugate', 'Biosimilar', 'Small molecule targeted therapy', 'Radiopharmaceutical', 'Peptide & oligonucleotide'];
 const SHORT: Record<string, string> = {
   'AAV & viral vector gene therapy': 'AAV & viral vector',
   'mAb & large-molecule biologic': 'mAb & large molecule',
@@ -25,13 +25,19 @@ const monthYear = (iso: string) => { const [y, m] = iso.split('-'); return `${MO
 const monthBefore = (iso: string) => { const [y, m] = iso.split('-').map(Number); return m === 1 ? `${MONTHS[11]} ${y - 1}` : `${MONTHS[m - 2]} ${y}`; };
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
-export function MarketSignals() {
+export function MarketSignals({ onOpenTrials }: { onOpenTrials: () => void }) {
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     supabase.rpc('trial_market_summary').then(({ data: d, error: e }) => { if (e) setError(e.message); else setData(d as Summary); });
   }, []);
+
+  const openInTrials = (sel: PipelineSelection) => {
+    if (!sel.modality && !sel.phase) return;
+    trialLinkParams({ modality: sel.modality ?? ALL_PFM, phase: sel.phase, status: ACTIVE });
+    onOpenTrials();
+  };
 
   if (error) return <p role="alert" className="text-sm text-red-700">Registry signals unavailable: {error}</p>;
   if (!data) return <div className="h-[420px] animate-pulse rounded-2xl bg-slate-100" aria-label="Loading registry signals" />;
@@ -46,6 +52,9 @@ export function MarketSignals() {
         <h2 id="signals-title" className="mt-1 text-xl font-medium tracking-[-0.01em] text-slate-900">Registry signals</h2>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Where U.S. development activity is moving, from the complete weekly registry snapshot. These are observed studies, not buyer demand</p>
       </div>
+      <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6 sm:p-8">
+        <PipelineGrid cells={data.pipeline} total={data.active_total} onSelect={openInTrials} actionHint="Select a number to open those studies in Trials" />
+      </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
           <MomentumChart rows={data.momentum} window={span} priorWindow={priorWindow} />
@@ -53,9 +62,6 @@ export function MarketSignals() {
         <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
           <SponsorList rows={data.sponsors} window={span} />
         </div>
-      </div>
-      <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
-        <PipelineGrid cells={data.pipeline} total={data.active_total} />
       </div>
     </section>
   );
@@ -152,55 +158,6 @@ function SponsorList({ rows, window }: { rows: Sponsor[]; window: string }) {
         <span className="flex items-center gap-2"><span aria-hidden className="h-1.5 w-5 rounded-full" style={{ background: t.accent }} />Industry</span>
         <span className="flex items-center gap-2"><span aria-hidden className="h-1.5 w-5 rounded-full" style={{ background: t.blue[1] }} />Academic, NIH and other</span>
       </div>
-    </div>
-  );
-}
-
-// Active pipeline as a modality × phase grid. Cell strength follows count on a
-// square-root scale so the small modalities stay visible next to mAbs.
-function PipelineGrid({ cells, total }: { cells: Cell[]; total: number }) {
-  const t = chartTheme();
-  const get = (m: string, p: string) => cells.find((c) => c.modality === m && c.phase_group === p)?.n ?? 0;
-  const max = Math.max(...cells.map((c) => c.n), 1);
-  const rowTotal = (m: string) => PHASES.reduce((a, p) => a + get(m, p), 0);
-  const colTotal = (p: string) => MODALITY_ORDER.reduce((a, m) => a + get(m, p), 0);
-  const late = MODALITY_ORDER.map((m) => ({ m, n: get(m, 'Phase 3') + get(m, 'Phase 2/3') })).sort((a, b) => b.n - a.n)[0];
-  return (
-    <div>
-      <h3 className="text-base font-medium text-slate-900">Active pipeline by phase</h3>
-      <p className="mt-1 text-sm leading-6 text-slate-600">
-        {total.toLocaleString()} studies recruiting, not yet recruiting, enrolling by invitation or active. Phase 2 is the largest stage ({colTotal('Phase 2').toLocaleString()}){late ? `; ${short(late.m)} has the most late-stage studies (${late.n.toLocaleString()} in Phase 2/3 or 3)` : ''}
-      </p>
-      <div className="mt-5 overflow-x-auto">
-        <table className="w-full min-w-[760px] border-separate border-spacing-1 text-sm">
-          <thead>
-            <tr>
-              <th className="w-48 text-left text-xs font-normal text-slate-500"><span className="sr-only">Modality</span></th>
-              {PHASES.map((p) => <th key={p} className="px-1 pb-1 text-center text-xs font-normal text-slate-500">{p}</th>)}
-              <th className="px-1 pb-1 text-right text-xs font-normal text-slate-500">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {MODALITY_ORDER.map((m) => (
-              <tr key={m}>
-                <th scope="row" className="truncate pr-3 text-left text-sm font-normal text-slate-700">{short(m)}</th>
-                {PHASES.map((p) => {
-                  const n = get(m, p);
-                  const k = n ? 0.1 + 0.9 * Math.sqrt(n / max) : 0;
-                  return (
-                    <td key={p} title={`${m}, ${p}: ${n}`} className="h-10 rounded-md text-center font-mono text-xs tabular-nums"
-                      style={{ background: n ? rgba(t.accent, k * (t.dark ? 0.85 : 0.9)) : t.track, color: k > 0.55 ? '#0b1526' : t.text, boxShadow: t.dark && k > 0.7 ? `0 0 14px ${rgba(t.accent, 0.3)}` : 'none' }}>
-                      {n || ''}
-                    </td>
-                  );
-                })}
-                <td className="pl-2 text-right font-mono text-sm tabular-nums text-slate-900">{rowTotal(m).toLocaleString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-3 text-xs leading-5 text-slate-500">Phase 1 includes early Phase 1. Not phased covers studies the registry lists as not applicable or with no phase.</p>
     </div>
   );
 }

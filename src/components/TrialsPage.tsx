@@ -5,6 +5,8 @@ import { SourceTag } from './ui/Badge';
 import { TrialStartsChart } from './charts/TrialStartsChart';
 import { RingStat } from './charts/RingStat';
 import { chartTheme, rgba } from './charts/chartTheme';
+import { PipelineGrid, type PipelineCell, type PipelineSelection } from './charts/PipelineGrid';
+import { ACTIVE, ACTIVE_STATUSES, ALL_PFM, PFM_MODALITY_ORDER, PHASE_GROUPS, phasesFor, readTrialLinkParams, clearTrialLinkParams } from '../lib/trialFilters';
 
 type Trial = { nct_id: string; study_title: string; sponsor_name: string; asset_name: string; modality: string; modality_detail: string | null; therapeutic_area: string; therapeutic_area_group: string | null; oncology_type: string | null; rare_disease: boolean; phase: string; overall_status: string; study_start_date: string | null; source_url: string };
 type Run = { snapshot_week: string; status: 'running' | 'succeeded' | 'partial' | 'failed'; coverage_status: 'complete' | 'partial' | 'unknown'; studies_stored: number; error: string; completed_at: string | null };
@@ -14,8 +16,9 @@ const PAGE_SIZE = 50;
 const MODALITIES = ['Cell therapy', 'AAV & viral vector gene therapy', 'Radiopharmaceutical', 'Checkpoint inhibitor / IO', 'Antibody-drug conjugate', 'mAb & large-molecule biologic', 'Small molecule targeted therapy', 'Biosimilar', 'Peptide & oligonucleotide', 'Other drug (outside PFM modalities)', 'Non-drug intervention (outside PFM)', 'Unclassified - review required'];
 const OUTSIDE = ['Other drug (outside PFM modalities)', 'Non-drug intervention (outside PFM)', 'Unclassified - review required'];
 const AREAS = ['Oncology', 'Autoimmune, inflammation & respiratory', 'Neurology & muscle', 'Cardiovascular', 'Obesity & diabetes', 'Infectious disease', 'Other'];
-const PHASES = ['EARLY_PHASE1', 'PHASE1', 'PHASE1, PHASE2', 'PHASE2', 'PHASE2, PHASE3', 'PHASE3', 'PHASE4', 'NA'];
-const STATUSES = ['RECRUITING', 'NOT_YET_RECRUITING', 'ENROLLING_BY_INVITATION', 'ACTIVE_NOT_RECRUITING', 'COMPLETED'];
+// Phase filter uses the same groups as the pipeline grid.
+const PHASES = PHASE_GROUPS.map((g) => g.label);
+const STATUSES = [ACTIVE, 'RECRUITING', 'NOT_YET_RECRUITING', 'ENROLLING_BY_INVITATION', 'ACTIVE_NOT_RECRUITING', 'COMPLETED'];
 // Sortable columns map to database columns, so sorting covers every study, not just the page on screen.
 type SortKey = 'study_title' | 'sponsor_name' | 'modality' | 'phase' | 'overall_status' | 'study_start_date';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -28,9 +31,12 @@ export function TrialsPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState('');
-  const [modality, setModality] = useState('');
-  const [phase, setPhase] = useState('');
-  const [status, setStatus] = useState('');
+  // A selection from the Market Intelligence grid arrives in the address bar.
+  const [link] = useState(readTrialLinkParams);
+  const [modality, setModality] = useState(link.modality);
+  const [phase, setPhase] = useState(link.phase);
+  const [status, setStatus] = useState(link.status);
+  const [pipeline, setPipeline] = useState<{ cells: PipelineCell[]; total: number } | null>(null);
   const [area, setArea] = useState('');
   const [rareOnly, setRareOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -44,6 +50,28 @@ export function TrialsPage() {
       .order('snapshot_week', { ascending: false }).limit(10)
       .then(({ data, error: runError }) => { if (runError) setError(runError.message); setRuns((data ?? []) as Run[]); });
   }, []);
+
+  useEffect(() => {
+    supabase.rpc('trial_market_summary').then(({ data }) => {
+      const d = data as { pipeline: PipelineCell[]; active_total: number } | null;
+      if (d) setPipeline({ cells: d.pipeline, total: d.active_total });
+    });
+  }, []);
+
+  useEffect(() => {
+    clearTrialLinkParams();
+    if (link.modality || link.phase || link.status) setTimeout(() => document.getElementById('trial-list')?.scrollIntoView({ behavior: 'smooth' }), 600);
+  }, [link]);
+
+  // A grid cell selects active studies of one modality and phase group.
+  const gridSelection: PipelineSelection | undefined = status === ACTIVE && (modality === ALL_PFM || PFM_MODALITY_ORDER.includes(modality)) ? { modality: modality === ALL_PFM ? null : modality, phase: phase || null } : undefined;
+  const selectFromGrid = (sel: PipelineSelection) => {
+    const cleared = !sel.modality && !sel.phase;
+    setModality(cleared ? '' : sel.modality ?? ALL_PFM);
+    setPhase(sel.phase ?? '');
+    setStatus(cleared ? '' : ACTIVE);
+    if (!cleared) setTimeout(() => document.getElementById('trial-list')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  };
 
   const shown = runs.find((run) => run.status === 'succeeded' || run.status === 'partial');
   const latest = runs[0];
@@ -73,9 +101,11 @@ export function TrialsPage() {
       let request = supabase.from('cgt_trial_market_snapshots')
         .select('nct_id, study_title, sponsor_name, asset_name, modality, modality_detail, therapeutic_area, therapeutic_area_group, oncology_type, rare_disease, phase, overall_status, study_start_date, source_url', { count: 'exact' })
         .eq('snapshot_week', shown.snapshot_week);
-      if (modality) request = request.eq('modality', modality);
-      if (phase) request = request.eq('phase', phase);
-      if (status) request = request.eq('overall_status', status);
+      if (modality === ALL_PFM) request = request.in('modality', PFM_MODALITY_ORDER);
+      else if (modality) request = request.eq('modality', modality);
+      if (phase) request = request.in('phase', phasesFor(phase));
+      if (status === ACTIVE) request = request.in('overall_status', ACTIVE_STATUSES);
+      else if (status) request = request.eq('overall_status', status);
       if (area) request = request.contains('therapeutic_area_groups', [area]);
       if (rareOnly) request = request.eq('rare_disease', true);
       const term = query.trim().replace(/[,()%]/g, ' ');
@@ -107,6 +137,10 @@ export function TrialsPage() {
 
     {error && <div role="alert" className="rounded-lg border border-red-700/20 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
     {!shown && !error && <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-6 text-sm text-slate-600">No completed registry snapshot yet</div>}
+
+    {shown && pipeline && <section className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6 sm:p-8">
+      <PipelineGrid cells={pipeline.cells} total={pipeline.total} selected={gridSelection} onSelect={selectFromGrid} actionHint="Select a number to list those studies" />
+    </section>}
 
     {shown && <section className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6 sm:p-8">
       <TrialStartsChart />
@@ -172,11 +206,15 @@ export function TrialsPage() {
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, sponsor, condition or NCT ID" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500" />
         </label>
-        <Filter label="Modality" value={modality} onChange={setModality} options={MODALITIES} />
+        <Filter label="Modality" value={modality} onChange={setModality} options={[ALL_PFM, ...MODALITIES]} />
         <Filter label="Phase" value={phase} onChange={setPhase} options={PHASES} />
         <Filter label="Status" value={status} onChange={setStatus} options={STATUSES} />
         <Filter label="Area" value={area} onChange={setArea} options={AREAS} />
         <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={rareOnly} onChange={(e) => setRareOnly(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-teal-800" />Rare / genetic only</label>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/[0.08] px-4 py-3 text-sm">
+        <span className="text-slate-600"><span className="font-mono tabular-nums text-slate-900">{total.toLocaleString()}</span> {total === 1 ? 'study' : 'studies'}{status === ACTIVE && (modality || phase) ? ` · active ${[modality === ALL_PFM ? 'PFM modalities' : modality, phase].filter(Boolean).join(', ')}` : ''}</span>
+        {(modality || phase || status || area || rareOnly || query) && <button onClick={() => { setModality(''); setPhase(''); setStatus(''); setArea(''); setRareOnly(false); setQuery(''); }} className="text-sm text-slate-600 transition-colors hover:text-teal-800">Clear filters</button>}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm">
@@ -249,7 +287,7 @@ function Filter({ label: name, value, onChange, options }: { label: string; valu
     <span className="sr-only">{name}</span>
     <select value={value} onChange={(e) => onChange(e.target.value)} className="rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm text-slate-700 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">
       <option value="">{{ Modality: 'All modalities', Phase: 'All phases', Status: 'All statuses', Area: 'All therapeutic areas' }[name] ?? `All ${name.toLowerCase()}`}</option>
-      {options.map((option) => <option key={option} value={option}>{name === 'Modality' || name === 'Area' ? option : label(option)}</option>)}
+      {options.map((option) => <option key={option} value={option}>{option === ALL_PFM ? 'All nine PFM modalities' : name === 'Modality' || name === 'Area' || name === 'Phase' ? option : option === ACTIVE ? 'Active (recruiting or ongoing)' : label(option)}</option>)}
     </select>
   </label>;
 }

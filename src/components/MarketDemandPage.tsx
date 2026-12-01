@@ -14,7 +14,7 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${value}T00:00:00Z`));
 }
 
-export function MarketDemandPage() {
+export function MarketDemandPage({ onOpenTrials }: { onOpenTrials: () => void }) {
   const [movement, setMovement] = useState<Movement | null>(null);
   const [runs, setRuns] = useState<SnapshotRun[]>([]);
   const [demand, setDemand] = useState<DemandObservation[]>([]);
@@ -62,7 +62,7 @@ export function MarketDemandPage() {
       <div className="max-w-sm rounded-2xl border border-slate-900/[0.08] bg-white px-4 py-3 text-sm leading-6 text-slate-600"><span className="font-medium text-slate-900">Decision rule</span><br /> prioritize only when a source-backed demand signal and a relevant pipeline signal overlap.</div>
     </header>
 
-    <MarketSignals />
+    <MarketSignals onOpenTrials={onOpenTrials} />
 
     {state === 'setup-required' ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-6"><div className="flex gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" /><div><h2 className="font-medium text-amber-950">Evidence pipeline is not deployed</h2><p className="mt-1 text-sm leading-6 text-amber-900">{error}</p><p className="mt-3 text-sm text-amber-900">No pipeline volume or buyer-demand claims are shown until the snapshot job and source tables are live.</p></div></div></section> : <>
       {latestRun && latestRun.snapshot_week !== currentRun?.snapshot_week && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Latest run ({latestRun.snapshot_week}) is {latestRun.status}. Showing the latest completed snapshot instead.</div>}
