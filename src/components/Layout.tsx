@@ -2,17 +2,18 @@ import { ReactNode, useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import {
   LayoutDashboard, Package, Building2, ClipboardList,
-  CalendarClock, LogOut, Newspaper, Radar, FlaskConical
+  CalendarClock, LogOut, Newspaper, Radar, FlaskConical, Activity
 } from 'lucide-react';
 import { fetchLatestBriefMeta, getLastSeenBriefSignature } from '../lib/weeklyBrief';
 
 export type PageKey =
   | 'dashboard' | 'assets' | 'companies' | 'scoring' | 'changelog'
-  | 'scorehistory' | 'catalysts' | 'weeklybrief' | 'abmaudience' | 'marketintelligence' | 'trials' | 'admin';
+  | 'scorehistory' | 'catalysts' | 'weeklybrief' | 'abmaudience' | 'marketintelligence' | 'trials' | 'landscape' | 'admin';
 
 // ABM Audience, Scoring, Score History and Admin are hidden from navigation but
 // remain reachable by ?view= and from dashboard links.
 const NAV: { key: PageKey; label: string; icon: typeof Newspaper }[] = [
+  { key: 'landscape', label: 'Trial landscape', icon: Activity },
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'weeklybrief', label: 'Weekly brief', icon: Newspaper },
   { key: 'trials', label: 'Trials', icon: FlaskConical },

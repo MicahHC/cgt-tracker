@@ -14,13 +14,16 @@ import { AbmAudiencePage } from './components/AbmAudiencePage';
 import { AdminPage } from './components/AdminPage';
 import { MarketDemandPage } from './components/MarketDemandPage';
 import { TrialsPage } from './components/TrialsPage';
+import { LandscapePage } from './components/LandscapePage';
 import { Login, SetPassword } from './components/Login';
 import { useAuth } from './contexts/AuthContext';
 
 function initialPage(): PageKey {
   const requested = new URLSearchParams(window.location.search).get('view');
-  const pages: PageKey[] = ['dashboard', 'assets', 'companies', 'scoring', 'changelog', 'scorehistory', 'catalysts', 'weeklybrief', 'abmaudience', 'marketintelligence', 'trials', 'admin'];
-  return pages.includes(requested as PageKey) ? requested as PageKey : 'dashboard';
+  const pages: PageKey[] = ['dashboard', 'assets', 'companies', 'scoring', 'changelog', 'scorehistory', 'catalysts', 'weeklybrief', 'abmaudience', 'marketintelligence', 'trials', 'landscape', 'admin'];
+  if (pages.includes(requested as PageKey)) return requested as PageKey;
+  // The PFM address opens on the trial landscape.
+  return window.location.hostname.startsWith('pfm.') ? 'landscape' : 'dashboard';
 }
 
 // Everything sits behind sign-in. A follow-up from an invite or reset link
@@ -97,6 +100,7 @@ function Workspace() {
       case 'abmaudience': return <AbmAudiencePage />;
       case 'marketintelligence': return <MarketDemandPage onOpenTrials={() => navigate('trials')} />;
       case 'trials': return <TrialsPage />;
+      case 'landscape': return <LandscapePage />;
       case 'admin': return <AdminPage />;
       default: return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} />;
     }
