@@ -12,7 +12,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle: string;
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center text-[17px] font-medium tracking-[-0.01em] text-slate-900">
-          <span className="text-teal-800">CGT</span> Intelligence
+          <span className="text-teal-800">PFM</span> Trial Tracker
         </div>
         <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-8">
           <h1 className="text-2xl font-medium tracking-[-0.02em] text-slate-900">{title}</h1>
@@ -51,7 +51,7 @@ export function Login() {
   }
 
   return (
-    <Shell title={mode === 'signin' ? 'Sign in' : 'Reset password'} subtitle={mode === 'signin' ? 'Commercial readiness of cell and gene therapy programs' : 'We will email you a link to choose a new password'}>
+    <Shell title={mode === 'signin' ? 'Sign in' : 'Reset password'} subtitle={mode === 'signin' ? 'Clinical trial activity across cell, gene and targeted therapies' : 'We will email you a link to choose a new password'}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block">
           <span className="mb-1.5 block text-sm text-slate-700">Email</span>

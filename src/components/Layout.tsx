@@ -132,7 +132,7 @@ function Wordmark() {
   return (
     <div className="flex items-baseline gap-2">
       <span className="text-[17px] font-medium tracking-[-0.01em] text-slate-900">
-        <span className="text-teal-800">CGT</span> Intelligence
+        <span className="text-teal-800">PFM</span> Trial Tracker
       </span>
     </div>
   );
