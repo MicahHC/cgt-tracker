@@ -76,12 +76,12 @@ export function LandscapePage() {
     <div className="space-y-4">
       <header className="grid gap-6 pb-4 xl:grid-cols-[5fr_7fr] xl:items-end">
         <div>
-          <p className="font-mono text-xs text-slate-500">Trial landscape · registry snapshot {data.snapshot_week}</p>
+          <p className="font-mono text-xs text-slate-500">Trial landscape · registry snapshot {data.snapshot_week} · active studies with a U.S. site in the nine PFM modalities</p>
           <h1 className="mt-3 max-w-[22ch] text-3xl font-medium leading-tight tracking-[-0.02em] text-slate-900">
             <span style={{ color: GOLD }}>{n0(data.due12)}</span> active studies reach primary completion in the next 12 months
           </h1>
           <p className="mt-3 max-w-[60ch] text-sm leading-6 text-slate-600">
-            Across {n0(data.active_total)} active studies in the nine PFM modalities. {n0(data.due12_industry)} of them are industry sponsored, the point where a sponsor is planning its next study.
+            Across {n0(data.active_total)} active studies with at least one U.S. site, in the nine PFM modalities. Completed studies and other therapy types are not counted. {n0(data.due12_industry)} of those reaching primary completion are industry sponsored, the point where a sponsor is planning its next study.
           </p>
         </div>
         <div className="grid grid-cols-2 border-t border-slate-900/[0.08] sm:grid-cols-4">
@@ -113,7 +113,7 @@ export function LandscapePage() {
       <section className="border-t border-slate-900/[0.08] pt-5 text-xs leading-5 text-slate-500">
         <p className="font-mono text-slate-600">Notes</p>
         <ul className="mt-2 max-w-[110ch] list-disc space-y-1 pl-4">
-          <li>Source: ClinicalTrials.gov, registry snapshot {data.snapshot_week}. Only studies classed into the nine PFM modalities are counted, the same scope as Trials and Market intelligence.</li>
+          <li>Source: ClinicalTrials.gov, registry snapshot {data.snapshot_week}. Only studies classed into the nine PFM modalities are counted, the same scope as Trials and Market intelligence. The snapshot covers studies with at least one U.S. site that match the tracker's therapy search terms. Active means recruiting, not yet recruiting, enrolling by invitation, or active but not recruiting.</li>
           <li>Active means recruiting, not yet recruiting, enrolling by invitation, or active and no longer recruiting.</li>
           <li>Primary completion dates are as registered and are often the sponsor's estimate. Months are full calendar months, Eastern time.</li>
           <li>Study starts compare the 12 full months to {monthLabel(data.cur_month.slice(0, 7))} with the 12 months before.</li>
