@@ -11,8 +11,8 @@ export function AssetHistory({ changes, history }: Props) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 className="font-semibold text-slate-900 mb-3 flex items-center gap-2 text-sm">
-          <LineChart className="w-4 h-4 text-teal-600" /> Score history
+        <h2 className="font-medium text-slate-900 mb-3 flex items-center gap-2 text-sm">
+          <LineChart className="w-4 h-4 text-teal-800" /> Score history
         </h2>
         {history.length === 0 ? (
           <div className="text-sm text-slate-400 py-4 text-center">No snapshots yet.</div>
@@ -28,7 +28,7 @@ export function AssetHistory({ changes, history }: Props) {
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-slate-600">Commercial: <span className="font-semibold text-slate-900">{h.final_commercial_score}</span></span>
+                    <span className="text-slate-600">Commercial: <span className="font-medium text-slate-900">{h.final_commercial_score}</span></span>
                   </div>
                 </div>
               ))}
@@ -38,8 +38,8 @@ export function AssetHistory({ changes, history }: Props) {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 className="font-semibold text-slate-900 mb-3 flex items-center gap-2 text-sm">
-          <ClipboardList className="w-4 h-4 text-teal-600" /> Change log
+        <h2 className="font-medium text-slate-900 mb-3 flex items-center gap-2 text-sm">
+          <ClipboardList className="w-4 h-4 text-teal-800" /> Change log
         </h2>
         {changes.length === 0 ? (
           <div className="text-sm text-slate-400 py-4 text-center">No changes logged yet.</div>
@@ -53,7 +53,7 @@ export function AssetHistory({ changes, history }: Props) {
                   <span className="text-teal-700">→ {c.new_value || '—'}</span>
                 </div>
                 {c.why_it_matters && <div className="text-xs text-slate-500">{c.why_it_matters}</div>}
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-xs text-slate-400 mt-0.5">
                   {new Date(c.created_at).toLocaleString()}
                   {c.change_type && ` · ${c.change_type}`}
                   {c.confidence_level && ` · ${c.confidence_level}`}
@@ -80,7 +80,7 @@ function ScoreSparkline({ history }: { history: CgtScoreHistory[] }) {
       <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="overflow-visible">
         <polyline points={commercialPoints} fill="none" stroke="#0d9488" strokeWidth="2" />
       </svg>
-      <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
+      <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
         <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-teal-600" /> Commercial</span>
       </div>
     </div>

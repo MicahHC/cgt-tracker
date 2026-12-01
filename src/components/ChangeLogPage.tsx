@@ -51,12 +51,12 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
     return true;
   });
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Change log</h1>
+        <h1 className="text-2xl font-medium text-slate-900">Change log</h1>
         <p className="text-slate-500 text-sm mt-1">{filtered.length} of {rows.length} changes. Append-only audit trail.</p>
       </div>
 
@@ -91,19 +91,19 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
                       {r.asset_name || 'Asset'}
                     </button>
                     <span className="text-sm text-slate-500"> · {r.company_name} · </span>
-                    <span className="text-sm font-medium text-slate-900">{r.field_changed}</span>
+                    <span className="text-sm text-slate-600">{humanField(r.field_changed)}</span>
                     <div className="text-sm mt-1">
-                      <span className="text-slate-500 line-through">{r.previous_value || '—'}</span>{' '}
-                      <span className="text-teal-700">→ {r.new_value || '—'}</span>
+                      <span className="text-slate-500 line-through">{humanValue(r.previous_value) || '–'}</span>{' '}
+                      <span className="text-slate-900">→ {humanValue(r.new_value) || '–'}</span>
                     </div>
                     {r.why_it_matters && <div className="text-xs text-slate-600 mt-1">{r.why_it_matters}</div>}
                   </div>
                   <div className="flex flex-col items-end gap-1 flex-shrink-0 text-xs text-slate-500">
-                    <div>{new Date(r.created_at).toLocaleString()}</div>
+                    <div className="font-mono tabular-nums">{new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
                     <div className="flex items-center gap-2">
                       <ConfidenceBadge level={r.confidence_level} />
                       {r.source_url && (
-                        <a href={r.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-teal-600 hover:underline">
+                        <a href={r.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-teal-800 hover:underline">
                           Source <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
@@ -117,4 +117,18 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
       </div>
     </div>
   );
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  commercial_priority_tier: 'Commercial priority',
+  final_commercial_score: 'Commercial score',
+  phase_regulatory_status: 'Phase and regulatory status',
+  segment: 'Segment',
+};
+function humanField(field: string): string {
+  return FIELD_LABELS[field] ?? field.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+}
+function humanValue(value: string | null | undefined): string {
+  if (!value) return '';
+  return value === 'Tier 1' ? 'Priority 1' : value === 'Tier 2' ? 'Priority 2' : value;
 }

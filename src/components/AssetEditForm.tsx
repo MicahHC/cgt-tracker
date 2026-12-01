@@ -160,14 +160,14 @@ export function AssetEditForm({ asset, initialCompanyId, onCancel, onSaved }: Pr
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{asset ? 'Edit asset' : 'Add asset'}</h1>
+          <h1 className="text-2xl font-medium text-slate-900">{asset ? 'Edit asset' : 'Add asset'}</h1>
           <p className="text-slate-500 text-sm mt-1">Score inputs drive the tier automatically. Final scores cannot be edited directly.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={onCancel} className="flex items-center gap-1.5 px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
             <X className="w-4 h-4" /> Cancel
           </button>
-          <button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50">
+          <button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900 disabled:opacity-50">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save
           </button>
@@ -177,7 +177,7 @@ export function AssetEditForm({ asset, initialCompanyId, onCancel, onSaved }: Pr
       {error && <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
 
       <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
-        <h2 className="font-semibold text-slate-900">Basics</h2>
+        <h2 className="font-medium text-slate-900">Basics</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input label="Asset name" value={form.asset_name} onChange={v => update('asset_name', v as any)} required />
           <Select label="Company" value={form.company_id || ''} onChange={v => update('company_id', v as any)} options={companies.map(c => ({ value: c.id, label: c.company_name }))} required />
@@ -197,7 +197,7 @@ export function AssetEditForm({ asset, initialCompanyId, onCancel, onSaved }: Pr
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
-        <h2 className="font-semibold text-slate-900">Score inputs (0-5)</h2>
+        <h2 className="font-medium text-slate-900">Score inputs (0-5)</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <ScoreInput label="Regulatory" value={form.regulatory_score ?? 0} onChange={v => update('regulatory_score', v as any)} rubric={REGULATORY_RUBRIC} />
           <ScoreInput label="Commercial Infrastructure" value={form.commercial_infrastructure_score ?? 0} onChange={v => update('commercial_infrastructure_score', v as any)} rubric={COMMERCIAL_INFRA_RUBRIC} />
@@ -215,11 +215,11 @@ export function AssetEditForm({ asset, initialCompanyId, onCancel, onSaved }: Pr
         </div>
 
         <div className="bg-teal-50 border border-teal-200 rounded-lg p-4 flex items-center gap-4">
-          <Info className="w-4 h-4 text-teal-600 flex-shrink-0" />
+          <Info className="w-4 h-4 text-teal-800 flex-shrink-0" />
           <div className="flex-1 text-sm">
             <div>
-              <div className="text-xs text-teal-700 font-semibold">Commercial Readiness</div>
-              <div className="text-2xl font-bold text-slate-900">{preview.finalCommercial}</div>
+              <div className="text-xs text-teal-700 font-medium">Commercial Readiness</div>
+              <div className="text-2xl font-medium text-slate-900">{preview.finalCommercial}</div>
               <div className="text-xs text-slate-600">Tier: {preview.commercialTier || '—'}{preview.rawCommercial !== preview.finalCommercial ? ` (raw ${preview.rawCommercial})` : ''}</div>
             </div>
           </div>
@@ -227,7 +227,7 @@ export function AssetEditForm({ asset, initialCompanyId, onCancel, onSaved }: Pr
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-        <h2 className="font-semibold text-slate-900">Commercial & Manufacturing</h2>
+        <h2 className="font-medium text-slate-900">Commercial & Manufacturing</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Select label="Manufacturing status" value={form.manufacturing_status || 'Early'} onChange={v => update('manufacturing_status', v as any)} options={MANUFACTURING_STATUSES.map(s => ({ value: s, label: s }))} />
           <Select label="Manufacturing pathway" value={form.manufacturing_pathway || 'Unclear'} onChange={v => update('manufacturing_pathway', v as any)} options={MANUFACTURING_PATHWAYS.map(s => ({ value: s, label: s }))} />
@@ -281,7 +281,7 @@ function Select({ label, value, onChange, options, required }: { label: string; 
 function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex items-center gap-2 text-sm text-slate-700 px-3 py-2 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50">
-      <input type="checkbox" checked={value} onChange={e => onChange(e.target.checked)} className="rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+      <input type="checkbox" checked={value} onChange={e => onChange(e.target.checked)} className="rounded border-slate-300 text-teal-800 focus:ring-teal-500" />
       {label}
     </label>
   );
@@ -299,7 +299,7 @@ function ScoreInput({ label, value, onChange, rubric }: { label: string; value: 
             onClick={() => onChange(n)}
             className={`flex-1 py-1.5 text-sm font-medium rounded border transition-colors ${
               value === n
-                ? 'bg-teal-600 text-white border-teal-600'
+                ? 'bg-teal-800 text-white border-teal-600'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300'
             }`}
           >
@@ -307,7 +307,7 @@ function ScoreInput({ label, value, onChange, rubric }: { label: string; value: 
           </button>
         ))}
       </div>
-      <div className="text-[11px] text-slate-500 mt-1 italic">{rubric[value]}</div>
+      <div className="text-xs text-slate-500 mt-1 italic">{rubric[value]}</div>
     </div>
   );
 }

@@ -179,27 +179,27 @@ export function AbmAudiencePage() {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <button
           onClick={() => setFilter('all')}
-          className={`rounded-xl border p-4 text-left transition-all ${
+          className={`rounded-xl border p-4 text-left transition-colors ${
             filter === 'all' ? `ring-2 ${segmentRingAccent('all')}` : 'bg-white hover:border-slate-300'
           }`}
         >
           <div className="flex items-center gap-2">
             <Users className="w-3.5 h-3.5 text-slate-500" />
-            <div className="text-xs font-bold uppercase tracking-widest text-slate-600">All</div>
+            <div className="text-xs font-medium text-slate-600">All</div>
           </div>
-          <div className="text-3xl font-bold mt-1 text-slate-900">{counts.all}</div>
+          <div className="text-3xl font-medium mt-1 text-slate-900">{counts.all}</div>
           <div className="text-xs text-slate-400 mt-0.5">accounts</div>
         </button>
         {segments.map(seg => (
           <button
             key={seg}
             onClick={() => setFilter(seg)}
-            className={`rounded-xl border p-4 text-left transition-all ${
+            className={`rounded-xl border p-4 text-left transition-colors ${
               filter === seg ? `ring-2 ${segmentRingAccent(seg)}` : 'bg-white hover:border-slate-300'
             }`}
           >
-            <div className="text-xs font-bold uppercase tracking-widest text-slate-600">{seg}</div>
-            <div className="text-3xl font-bold mt-1 text-slate-900">{counts[seg] || 0}</div>
+            <div className="text-xs font-medium text-slate-600">{seg}</div>
+            <div className="text-3xl font-medium mt-1 text-slate-900">{counts[seg] || 0}</div>
             <div className="text-xs text-slate-400 mt-0.5">{seg === 'Priority 1' || seg === 'Priority 2' ? 'within Late Stage' : 'accounts'}</div>
           </button>
         ))}
@@ -217,27 +217,27 @@ export function AbmAudiencePage() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs text-slate-500">
-            Showing <span className="font-semibold text-slate-900">{visible.length}</span> audience memberships across {counts.all} unique accounts
+            Showing <span className="font-medium text-slate-900">{visible.length}</span> audience memberships across {counts.all} unique accounts
           </span>
           <button
             type="button"
             onClick={handleExportCsv}
             disabled={exportable.length === 0}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-teal-300 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-teal-300 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
             title="Download the current audience as a 6sense-ready CSV"
           >
             <Download className="w-4 h-4" />
             Export CSV
           </button>
         </div>
-        <p className="text-[11px] text-slate-400 lg:basis-full">
+        <p className="text-xs text-slate-400 lg:basis-full">
           6sense format: Name, Country, Domain. Closed Won accounts are excluded from exports.
         </p>
       </div>
 
       <div className="prestige-card overflow-hidden">
         <div className="px-6 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+          <span className="text-xs font-medium text-slate-500">
             {filter === 'all' ? 'All audience memberships' : filter} ({visible.length})
           </span>
           <span className="text-xs text-slate-400">Domain / Country</span>
@@ -260,11 +260,11 @@ export function AbmAudiencePage() {
                 <Building2 className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                 <span className="text-sm font-medium text-slate-900 truncate">{member.account_name}</span>
                 {member.audience_segment && (
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide uppercase border flex-shrink-0 ${segmentColor(member.audience_segment)}`}>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium border flex-shrink-0 ${segmentColor(member.audience_segment)}`}>
                     {member.audience_segment}
                   </span>
                 )}
-                {member.audience_segment === 'Late Stage' && member.priority_label && <span className="text-xs font-semibold text-teal-700">{member.priority_label}</span>}
+                {member.audience_segment === 'Late Stage' && member.priority_label && <span className="text-xs font-medium text-teal-700">{member.priority_label}</span>}
                 {member.launch_evidence && <p className="basis-full text-xs text-slate-500">{member.launch_evidence}</p>}
               </div>
               <div className="flex items-center gap-4 text-xs flex-shrink-0">
@@ -276,12 +276,12 @@ export function AbmAudiencePage() {
                 )}
                 {member.country && <span className="text-slate-400 hidden md:inline">{member.country}</span>}
                 {member.is_client ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide uppercase bg-amber-100 text-amber-800 border border-amber-200">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
                     <ShieldOff className="w-3 h-3" />
                     Client
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <ShieldCheck className="w-3 h-3" />
                     Active
                   </span>
@@ -289,7 +289,7 @@ export function AbmAudiencePage() {
                 <button
                   disabled={busyId === member.id}
                   onClick={() => handleToggleClient(member)}
-                  className="text-[10px] text-slate-400 hover:text-teal-700 underline disabled:opacity-40"
+                  className="text-xs text-slate-400 hover:text-teal-700 underline disabled:opacity-40"
                 >
                   {member.is_client ? 'mark active' : 'mark client'}
                 </button>

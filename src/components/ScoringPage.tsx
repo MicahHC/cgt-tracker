@@ -103,7 +103,7 @@ export function ScoringPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
+        <Loader2 className="w-6 h-6 text-teal-800 animate-spin" />
       </div>
     );
   }
@@ -113,8 +113,8 @@ export function ScoringPage() {
       <div className="space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-              <Gauge className="w-6 h-6 text-teal-600" />
+            <h1 className="text-2xl font-medium text-slate-900 flex items-center gap-2">
+              <Gauge className="w-6 h-6 text-teal-800" />
               Scoring
             </h1>
             <p className="text-slate-500 text-sm mt-1">
@@ -123,7 +123,7 @@ export function ScoringPage() {
           </div>
           <button
             onClick={() => setShowNewCompany(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-semibold hover:bg-teal-700 shadow-sm transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900 transition-colors"
           >
             <Plus className="w-4 h-4" />
             Score new company
@@ -169,7 +169,7 @@ export function ScoringPage() {
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="grid grid-cols-12 gap-3 px-5 py-2.5 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="grid grid-cols-12 gap-3 px-5 py-2.5 border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
             <div className="col-span-5">Asset</div>
             <div className="col-span-2">Segment</div>
             <div className="col-span-1 text-center">CSR</div>
@@ -194,13 +194,13 @@ export function ScoringPage() {
               return (
                 <div key={a.id} className="grid grid-cols-12 gap-3 px-5 py-3 items-center hover:bg-slate-50 transition-colors">
                   <div className="col-span-5 min-w-0">
-                    <div className="font-semibold text-slate-900 truncate">{a.asset_name}</div>
+                    <div className="font-medium text-slate-900 truncate">{a.asset_name}</div>
                     <div className="text-xs text-slate-500 truncate">
                       {co?.company_name || 'Unlinked company'}
                       {a.modality ? ` · ${a.modality}` : ''}
                       {a.lead_indication || a.target_indication ? ` · ${a.lead_indication || a.target_indication}` : ''}
                     </div>
-                    <div className="mt-1 flex items-center gap-2 text-[11px]">
+                    <div className="mt-1 flex items-center gap-2 text-xs">
                       {reviewed && (
                         <span className="inline-flex items-center gap-1 text-slate-500">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -218,7 +218,7 @@ export function ScoringPage() {
                     <SegmentBadge segment={a.segment} />
                   </div>
                   <div className="col-span-1 text-center">
-                    <div className={`text-xl font-bold leading-none ${scoreColor}`}>{score ?? '—'}</div>
+                    <div className={`text-xl font-medium leading-none ${scoreColor}`}>{score ?? '—'}</div>
                   </div>
                   <div className="col-span-2">
                     <TierBadge tier={a.commercial_priority_tier} />
@@ -226,7 +226,7 @@ export function ScoringPage() {
                   <div className="col-span-2 flex justify-end">
                     <button
                       onClick={() => openScoring(a)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700 shadow-sm transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-teal-800 text-white rounded-lg hover:bg-teal-900 transition-colors"
                     >
                       <Gauge className="w-4 h-4" />
                       {reviewed ? 'Rescore' : 'Score'}
@@ -277,8 +277,8 @@ function StatCard({ label, value, hint, tone = 'slate' }: {
   };
   return (
     <div className={`bg-white rounded-xl border p-4 ${tones[tone]}`}>
-      <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</div>
-      <div className="mt-1 text-2xl font-bold">{value}</div>
+      <div className="text-xs font-medium text-slate-500">{label}</div>
+      <div className="mt-1 text-2xl font-medium">{value}</div>
       {hint && <div className="text-xs text-slate-500 mt-0.5">{hint}</div>}
     </div>
   );
@@ -295,8 +295,8 @@ function Segmented<T extends string>({ value, onChange, options }: {
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-            value === o.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+            value === o.value ? 'bg-white text-slate-900' : 'text-slate-500 hover:text-slate-900'
           }`}
         >
           {o.label}

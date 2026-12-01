@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+@import './theme.css';
 
 @tailwind base;
 @tailwind components;
@@ -7,140 +8,111 @@
 :root {
   --brand-primary: #0f766e;
   --brand-primary-hover: #115e59;
-  --brand-dark: #182524;
-  --brand-accent: #0f766e;
-
-  --text-primary: var(--brand-dark);
-  --text-secondary: #536260;
-  --text-tertiary: #7a8987;
+  --text-primary: #171c1b;
+  --text-secondary: #525a58;
+  --text-tertiary: #6f7775;
   --surface-0: #ffffff;
-  --surface-1: #f7f8f5;
-  --surface-2: #eef1ed;
-  --surface-3: #e5e9e4;
-  --border: rgba(24, 37, 36, 0.10);
-  --border-strong: rgba(24, 37, 36, 0.18);
-
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --surface-1: #f8f9f8;
+  --border: rgba(23, 28, 27, 0.08);
+  --border-strong: rgba(23, 28, 27, 0.14);
 }
 
+html { color-scheme: light; --font-sans: 'IBM Plex Sans'; --font-mono: 'IBM Plex Mono'; }
 body {
-  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;
   background: var(--surface-1);
+  color: var(--text-primary);
+  font-feature-settings: "tnum" 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+.font-mono, .tabular-nums { font-variant-numeric: tabular-nums; }
 
-.prestige-dot {
-  animation: none;
-  box-shadow: none;
-}
-
-.prestige-hero {
-  position: relative;
-  overflow: hidden;
-  background: var(--brand-dark);
-  border-radius: var(--radius-lg);
-  border-top: 3px solid #2bb7aa;
-  color: white;
-}
-
-.prestige-headline {
-  font-size: clamp(34px, 4vw, 48px);
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.08;
-}
-.prestige-section-title {
-  font-size: clamp(22px, 2.4vw, 30px);
-  font-weight: 500;
-  letter-spacing: -0.018em;
-  line-height: 1.15;
-  color: var(--text-primary);
-}
+/* Section heading pattern used across briefs: a small mono label over a title. */
 .prestige-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 11px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+.prestige-eyebrow-light { color: var(--text-tertiary); }
+.prestige-section-title {
+  font-size: 22px;
   font-weight: 500;
-  letter-spacing: 0;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  border: 0;
-  color: #a8c9c4;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--text-primary);
 }
-.prestige-eyebrow-light {
-  color: var(--brand-primary);
-}
-
 .prestige-card {
   background: var(--surface-0);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: none;
-  transition: border-color 160ms ease, background-color 160ms ease;
+  border-radius: 12px;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.prestige-card:hover {
-  transform: none;
-  box-shadow: none;
-  border-color: rgba(15, 118, 110, 0.35);
-}
-
 .prestige-metric-value {
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: clamp(28px, 3vw, 36px);
+  font-family: var(--font-mono), monospace;
+  font-size: 28px;
   font-weight: 500;
-  letter-spacing: -0.035em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .prestige-metric-label {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text-tertiary);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
 }
 
-.prestige-divider-vert {
-  width: 1px;
-  align-self: stretch;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.prestige-gradient-text {
-  background: none;
-  -webkit-text-fill-color: currentColor;
-  color: #39c4b6;
-}
-
-.brief-ledger {
-  position: relative;
-  border-left: 3px solid var(--brand-primary);
-}
-.brief-ledger-row {
-  position: relative;
-}
+/* Weekly brief ledger: a thin teal rule with a node per change. */
+.brief-ledger { position: relative; border-left: 2px solid var(--brand-primary); }
+.brief-ledger-row { position: relative; }
 .brief-ledger-row::before {
   content: '';
   position: absolute;
-  left: -8px;
+  left: -6px;
   top: 28px;
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--surface-0);
   border: 2px solid var(--brand-primary);
 }
-.brief-stat {
-  border-top: 1px solid var(--border-strong);
-  padding: 16px 0;
+.brief-stat { border-top: 1px solid var(--border-strong); padding: 16px 0; }
+
+
+/* ------------------------------------------------------------------
+   Limited-time PFM theme (src/lib/theme.ts). A light touch: the app keeps
+   its light design with PFM's blue-slate as the accent and a thin signal-
+   yellow detail. Chart panels (.chart-stage) are the one dark, fully branded
+   moment. Colors for every Tailwind class come from src/theme.css.
+   ------------------------------------------------------------------ */
+:root[data-theme="pfm"] {
+  --brand-primary: #3a5469;
+  --brand-primary-hover: #2a3e4e;
 }
+/* Active navigation carries a signal-yellow marker. */
+[data-theme="pfm"] nav [aria-current="page"] { box-shadow: inset 3px 0 0 #fed302; }
+/* Stat tiles carry a short yellow rule, like the PFM report covers. */
+[data-theme="pfm"] .stat-card { position: relative; overflow: hidden; }
+[data-theme="pfm"] .stat-card::after {
+  content: ''; position: absolute; left: 20px; top: 0; width: 40px; height: 2px; background: #fed302;
+}
+[data-theme="pfm"] .stat-hero::after { width: 72px; }
+
+/* Chart panels: navy glass with a blue atmosphere. */
+[data-theme="pfm"] .chart-stage {
+  color-scheme: dark;
+  color: #f2f4f7;
+  border-color: rgba(242, 244, 247, 0.08) !important;
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(10, 84, 214, 0.45), transparent 60%),
+    radial-gradient(60% 80% at 100% 100%, rgba(36, 112, 190, 0.18), transparent 65%),
+    linear-gradient(180deg, #0c1a30, #08111f) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -28px rgba(8, 17, 31, 0.55);
+}
+[data-theme="pfm"] .chart-stage .kpi-figure { font-weight: 300; letter-spacing: -0.03em; }
 
 /* Print / PDF export */
 @media print {

@@ -39,7 +39,7 @@ export function ScoreHistoryPage({ onOpenAsset }: Props) {
     setLoading(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
 
   // Compute deltas per asset
   const byAsset: Record<string, Row[]> = {};
@@ -50,7 +50,7 @@ export function ScoreHistoryPage({ onOpenAsset }: Props) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Score history</h1>
+        <h1 className="text-2xl font-medium text-slate-900">Score history</h1>
         <p className="text-slate-500 text-sm mt-1">{rows.length} snapshots across {Object.keys(byAsset).length} assets. Append-only.</p>
       </div>
 
@@ -65,11 +65,11 @@ export function ScoreHistoryPage({ onOpenAsset }: Props) {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Recorded</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Asset</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Company</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Commercial readiness</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Δ vs prior</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Recorded</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Asset</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Company</th>
+                  <th className="px-4 py-3 text-center text-xs font-medium text-slate-600">Commercial readiness</th>
+                  <th className="px-4 py-3 text-center text-xs font-medium text-slate-600">Δ vs prior</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -82,17 +82,17 @@ export function ScoreHistoryPage({ onOpenAsset }: Props) {
                     <tr key={r.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => onOpenAsset(r.asset_id)}>
                       <td className="px-4 py-3 text-slate-600 text-xs">
                         {new Date(r.recorded_at).toLocaleString()}
-                        <div className="text-[11px] text-slate-400">{formatTrackerWeekLabel(r.week_label)}</div>
+                        <div className="text-xs text-slate-400">{formatTrackerWeekLabel(r.week_label)}</div>
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-900">{r.asset_name}</td>
                       <td className="px-4 py-3 text-slate-600">{r.company_name}</td>
                       <td className="px-4 py-3 text-center">
-                        <div className="font-bold text-slate-900">{r.final_commercial_score}</div>
+                        <div className="font-medium text-slate-900">{r.final_commercial_score}</div>
                         <TierBadge tier={r.commercial_priority_tier} />
                       </td>
                       <td className="px-4 py-3 text-center">
                         {prior ? (
-                          <span className={`inline-flex items-center gap-1 text-xs font-semibold ${delta > 0 ? 'text-emerald-700' : delta < 0 ? 'text-red-700' : 'text-slate-500'}`}>
+                          <span className={`inline-flex items-center gap-1 text-xs font-medium ${delta > 0 ? 'text-emerald-700' : delta < 0 ? 'text-red-700' : 'text-slate-500'}`}>
                             {delta > 0 ? <TrendingUp className="w-3 h-3" /> : delta < 0 ? <TrendingDown className="w-3 h-3" /> : null}
                             {delta > 0 ? `+${delta}` : delta}
                           </span>

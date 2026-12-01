@@ -16,7 +16,7 @@ export function AdminPage() {
     return (
       <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
         <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto mb-3" />
-        <h2 className="text-lg font-semibold text-slate-900 mb-1">Admin access required</h2>
+        <h2 className="text-lg font-medium text-slate-900 mb-1">Admin access required</h2>
         <p className="text-sm text-slate-500">You need the admin role to view this page. Ask an existing admin to promote your account.</p>
       </div>
     );
@@ -25,7 +25,7 @@ export function AdminPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Admin</h1>
+        <h1 className="text-2xl font-medium text-slate-900">Admin</h1>
         <p className="text-slate-500 text-sm mt-1">Data imports, user management, and scoring reference.</p>
       </div>
 
@@ -47,7 +47,7 @@ function TabBtn({ active, onClick, icon: Icon, label }: { active: boolean; onCli
     <button
       onClick={onClick}
       className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-        active ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+        active ? 'bg-teal-800 text-white' : 'text-slate-600 hover:bg-slate-50'
       }`}
     >
       <Icon className="w-4 h-4" /> {label}
@@ -78,19 +78,19 @@ function UsersPanel() {
     load();
   }
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-      <div className="px-5 py-3 border-b border-slate-200 text-sm font-semibold text-slate-900">Users ({users.length})</div>
+      <div className="px-5 py-3 border-b border-slate-200 text-sm font-medium text-slate-900">Users ({users.length})</div>
       <table className="w-full text-sm">
         <thead className="bg-slate-50 border-b border-slate-200">
           <tr>
-            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Name</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Email</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Role</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Status</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Joined</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Name</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Email</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Role</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Status</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Joined</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -108,7 +108,7 @@ function UsersPanel() {
               <td className="px-4 py-3">
                 <button
                   onClick={() => toggleActive(u.id, !u.is_active)}
-                  className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
+                  className={`px-2.5 py-0.5 text-xs font-medium rounded-full border ${
                     u.is_active
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       : 'bg-slate-100 text-slate-500 border-slate-200'

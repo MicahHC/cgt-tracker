@@ -6,6 +6,7 @@ import { CgtAsset, CgtAssetWithCompany, CgtCompany, Segment, Tier } from '../typ
 import { SEGMENTS, TIERS, MANUFACTURING_STATUSES, CONFIDENCE_LEVELS } from '../lib/constants';
 import { TierBadge, SegmentBadge, FlagBadge } from './ui/Badge';
 import { Search, Filter, Plus, ShieldAlert, ChevronDown, ArrowUpDown, Lock } from 'lucide-react';
+import { parseDateOnly } from '../lib/weekLabels';
 
 interface AssetsListProps {
   onOpenAsset: (id: string) => void;
@@ -71,7 +72,7 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
         case 'segment': return dir * a.segment.localeCompare(b.segment);
         case 'commercial': return dir * (a.final_commercial_score - b.final_commercial_score);
         case 'catalyst': {
-          const av = a.catalyst_date ? new Date(a.catalyst_date).getTime() : Number.MAX_SAFE_INTEGER;
+          const av = a.catalyst_date ? parseDateOnly(a.catalyst_date).getTime() : Number.MAX_SAFE_INTEGER;
           const bv = b.catalyst_date ? new Date(b.catalyst_date).getTime() : Number.MAX_SAFE_INTEGER;
           return dir * (av - bv);
         }
@@ -84,17 +85,17 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
     else { setSortKey(key); setSortDir(key === 'name' || key === 'company' ? 'asc' : 'desc'); }
   }
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
 
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Assets</h1>
+          <h1 className="text-2xl font-medium text-slate-900">Assets</h1>
           <p className="text-slate-500 mt-1">{filtered.length} of {assets.length} assets</p>
         </div>
         {canEdit && (
-          <button onClick={onCreateAsset} className="flex items-center gap-2 px-4 py-2.5 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 transition-colors">
+          <button onClick={onCreateAsset} className="flex items-center gap-2 px-4 py-2.5 bg-teal-800 text-white rounded-lg font-medium hover:bg-teal-900 transition-colors">
             <Plus className="w-4 h-4" /> Add asset
           </button>
         )}
@@ -125,7 +126,7 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
             <FilterSelect label="Confidence" value={confidence} onChange={setConfidence} options={['all', ...CONFIDENCE_LEVELS]} />
             <FilterSelect label="Likely launch (18mo)" value={launch18} onChange={setLaunch18} options={['all', 'Yes', 'No', 'Watchlist']} />
             <label className="flex items-center gap-2 text-sm text-slate-700 pt-6">
-              <input type="checkbox" checked={holdOnly} onChange={e => setHoldOnly(e.target.checked)} className="rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+              <input type="checkbox" checked={holdOnly} onChange={e => setHoldOnly(e.target.checked)} className="rounded border-slate-300 text-teal-800 focus:ring-teal-500" />
               Clinical hold only
             </label>
           </div>
@@ -143,10 +144,10 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
                   <Th onClick={() => toggleSort('name')} active={sortKey === 'name'} dir={sortDir}>Asset</Th>
                   <Th onClick={() => toggleSort('company')} active={sortKey === 'company'} dir={sortDir}>Company</Th>
                   <Th onClick={() => toggleSort('segment')} active={sortKey === 'segment'} dir={sortDir}>Segment</Th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Phase</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Phase</th>
                   <Th onClick={() => toggleSort('commercial')} active={sortKey === 'commercial'} dir={sortDir} align="center">Commercial readiness</Th>
                   <Th onClick={() => toggleSort('catalyst')} active={sortKey === 'catalyst'} dir={sortDir}>Next catalyst</Th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Flags</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Flags</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -177,12 +178,12 @@ function AssetRow({ asset, onOpen }: { asset: CgtAssetWithCompany; onOpen: () =>
       <td className="px-4 py-3"><SegmentBadge segment={asset.segment} /></td>
       <td className="px-4 py-3 text-slate-700 text-xs">{asset.phase_regulatory_status || '-'}</td>
       <td className="px-4 py-3 text-center">
-        <div className="font-bold text-slate-900">{asset.final_commercial_score}</div>
+        <div className="font-medium text-slate-900">{asset.final_commercial_score}</div>
         <TierBadge tier={asset.commercial_priority_tier} />
       </td>
       <td className="px-4 py-3 text-xs text-slate-600">
-        {asset.catalyst_date ? new Date(asset.catalyst_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '-'}
-        {asset.key_upcoming_catalyst && <div className="text-[11px] text-slate-400 truncate max-w-[140px]">{asset.key_upcoming_catalyst}</div>}
+        {asset.catalyst_date ? parseDateOnly(asset.catalyst_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '-'}
+        {asset.key_upcoming_catalyst && <div className="text-xs text-slate-400 truncate max-w-[140px]">{asset.key_upcoming_catalyst}</div>}
       </td>
       <td className="px-4 py-3">
         <div className="flex flex-wrap gap-1">
@@ -200,11 +201,11 @@ function Th({ children, onClick, active, dir, align = 'left' }: {
   children: React.ReactNode; onClick: () => void; active: boolean; dir: 'asc' | 'desc'; align?: 'left' | 'center';
 }) {
   return (
-    <th className={`px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider ${align === 'center' ? 'text-center' : 'text-left'}`}>
+    <th className={`px-4 py-3 text-xs font-medium text-slate-600 ${align === 'center' ? 'text-center' : 'text-left'}`}>
       <button onClick={onClick} className={`inline-flex items-center gap-1 hover:text-teal-700 ${active ? 'text-teal-700' : ''}`}>
         {children}
         <ArrowUpDown className="w-3 h-3 opacity-60" />
-        {active && <span className="text-[10px]">{dir === 'asc' ? '↑' : '↓'}</span>}
+        {active && <span className="text-xs">{dir === 'asc' ? '↑' : '↓'}</span>}
       </button>
     </th>
   );
@@ -227,14 +228,14 @@ function EmptyState({ canEdit, onCreate, total }: { canEdit: boolean; onCreate: 
       <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4">
         <ShieldAlert className="w-8 h-8 text-slate-400" />
       </div>
-      <h3 className="text-lg font-semibold text-slate-900 mb-2">
+      <h3 className="text-lg font-medium text-slate-900 mb-2">
         {total === 0 ? 'No assets yet' : 'No assets match your filters'}
       </h3>
       <p className="text-slate-500 mb-6 text-sm">
         {total === 0 ? 'Import the late-stage seed list from Admin, or add an asset manually.' : 'Try adjusting your search or clearing filters.'}
       </p>
       {canEdit && total === 0 && (
-        <button onClick={onCreate} className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700">
+        <button onClick={onCreate} className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-800 text-white rounded-lg font-medium hover:bg-teal-900">
           <Plus className="w-4 h-4" /> Add first asset
         </button>
       )}

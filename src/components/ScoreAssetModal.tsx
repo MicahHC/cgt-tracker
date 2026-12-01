@@ -288,8 +288,8 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
       <div className="bg-slate-50 w-full max-w-7xl rounded-none sm:rounded-2xl shadow-2xl flex flex-col my-0 sm:my-auto max-h-screen sm:max-h-[95vh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white rounded-t-none sm:rounded-t-2xl">
           <div className="min-w-0">
-            <div className="text-xs font-semibold uppercase tracking-wider text-teal-600">Score asset</div>
-            <div className="text-lg font-semibold text-slate-900 truncate">{asset.asset_name}</div>
+            <div className="text-xs font-medium text-teal-800">Score asset</div>
+            <div className="text-lg font-medium text-slate-900 truncate">{asset.asset_name}</div>
           </div>
           <button onClick={onClose} className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg">
             <X className="w-5 h-5" />
@@ -329,7 +329,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
                   key={s.id}
                   onClick={() => setActiveSection(s.id)}
                   className={`px-3 py-1.5 text-xs font-medium whitespace-nowrap rounded-full border ${
-                    activeSection === s.id ? 'bg-teal-600 text-white border-teal-600' : 'bg-white border-slate-200 text-slate-600'
+                    activeSection === s.id ? 'bg-teal-800 text-white border-teal-600' : 'bg-white border-slate-200 text-slate-600'
                   }`}
                 >{s.label}</button>
               ))}
@@ -422,7 +422,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
             )}
 
             {activeSection === 'sources' && (
-              <SectionCard title="Sources" subtitle="Minimum 1, maximum 3. At least one Primary source is strongly recommended." icon={<Link2 className="w-4 h-4 text-teal-600" />}>
+              <SectionCard title="Sources" subtitle="Minimum 1, maximum 3. At least one Primary source is strongly recommended." icon={<Link2 className="w-4 h-4 text-teal-800" />}>
                 <div className="space-y-3">
                   {sources.map((src, i) => (
                     <div key={i} className="grid grid-cols-1 md:grid-cols-[1fr_160px_auto] gap-2 p-3 border border-slate-200 rounded-lg bg-white">
@@ -500,7 +500,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
         <div className="border-t border-slate-200 bg-white px-6 py-4 space-y-3 rounded-b-none sm:rounded-b-2xl">
           {rationaleRequired && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Change rationale (required)
               </label>
               <textarea
@@ -510,7 +510,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
                 rows={2}
                 className="w-full px-3 py-2 text-sm border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-amber-400 bg-amber-50/30"
               />
-              <div className="mt-1 text-[11px] text-slate-500 flex flex-wrap gap-x-4">
+              <div className="mt-1 text-xs text-slate-500 flex flex-wrap gap-x-4">
                 {delta >= 5 && <span>Commercial Δ {commercial.final - previousFinal}</span>}
                 {anyFlagChanged && <span>Flag changed</span>}
                 {regulatoryStatusChanged && <span>Regulatory status changed</span>}
@@ -544,7 +544,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
               <button
                 onClick={handleSave}
                 disabled={saving || missing.length > 0}
-                className="flex items-center gap-1.5 px-5 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-5 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Save score
@@ -569,7 +569,7 @@ function SectionCard({ title, subtitle, icon, children }: { title: string; subti
       <div className="flex items-start gap-2 mb-5">
         {icon}
         <div>
-          <h2 className="font-semibold text-slate-900">{title}</h2>
+          <h2 className="font-medium text-slate-900">{title}</h2>
           {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
         </div>
       </div>
@@ -591,9 +591,9 @@ function ScorePicker({ label, value, onChange, rubric }: { label: string; value:
             key={n}
             type="button"
             onClick={() => onChange(n)}
-            className={`flex-1 py-2.5 text-sm font-semibold rounded-lg border transition-all ${
+            className={`flex-1 py-2.5 text-sm font-medium rounded-lg border transition-colors ${
               value === n
-                ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                ? 'bg-teal-800 text-white border-teal-600'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300 hover:bg-teal-50/30'
             }`}
           >
@@ -603,7 +603,7 @@ function ScorePicker({ label, value, onChange, rubric }: { label: string; value:
       </div>
       <div className="mt-2 flex items-start gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
         <BookOpen className="w-3.5 h-3.5 mt-0.5 text-slate-400 flex-shrink-0" />
-        <div><span className="font-semibold text-slate-700">{value} — </span>{rubric[value]}</div>
+        <div><span className="font-medium text-slate-700">{value} — </span>{rubric[value]}</div>
       </div>
     </div>
   );
@@ -625,7 +625,7 @@ function FlagRow({ label, caption, value, onChange }: { label: string; caption: 
             <button
               key={v}
               onClick={() => onChange(v)}
-              className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+              className={`px-4 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
                 !active ? 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50' : `${yesStyle} ${noStyle}`
               }`}
             >
@@ -694,7 +694,7 @@ function LiveScorePanel({
   return (
     <div className="p-5 space-y-5">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Live scoring</div>
+        <div className="text-xs font-medium text-slate-500 mb-2">Live scoring</div>
         <ScoreBlock
           title="Commercial Readiness"
           final={commercialFinal}
@@ -709,7 +709,7 @@ function LiveScorePanel({
       </div>
 
       <div className="border-t border-slate-100 pt-4">
-        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Tier thresholds</div>
+        <div className="text-xs font-medium text-slate-500 mb-2">Tier thresholds</div>
         <ThresholdRow label="Tier 1" range="80+" className={tierColor('Tier 1')} />
         <ThresholdRow label="Tier 2" range="65-79" className={tierColor('Tier 2')} />
         <ThresholdRow label="Watchlist" range="50-64" className={tierColor('Watchlist')} />
@@ -725,13 +725,13 @@ function ScoreBlock({ title, final, raw, tier, tierClass, caps, delta, showRaw, 
   return (
     <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-xs font-semibold text-slate-700">{title}</div>
-        <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full border ${tierClass}`}>
+        <div className="text-xs font-medium text-slate-700">{title}</div>
+        <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full border ${tierClass}`}>
           {tier || 'Unscored'}
         </span>
       </div>
       <div className="flex items-end gap-2">
-        <div className="text-4xl font-bold text-slate-900 leading-none">{final}</div>
+        <div className="text-4xl font-medium text-slate-900 leading-none">{final}</div>
         <div className="text-xs text-slate-400 mb-0.5">/100</div>
         {delta !== 0 && (
           <div className={`ml-auto text-xs font-medium mb-0.5 ${delta > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
@@ -739,17 +739,17 @@ function ScoreBlock({ title, final, raw, tier, tierClass, caps, delta, showRaw, 
           </div>
         )}
       </div>
-      {showRaw && <div className="text-[11px] text-slate-500 mt-0.5">raw {raw} · caps applied</div>}
+      {showRaw && <div className="text-xs text-slate-500 mt-0.5">raw {raw} · caps applied</div>}
       {caps.length > 0 && (
         <div className="mt-3 space-y-1">
           {caps.map(c => (
-            <div key={c} className="flex items-start gap-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+            <div key={c} className="flex items-start gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
               <ShieldAlert className="w-3 h-3 mt-0.5 flex-shrink-0" /> {c}
             </div>
           ))}
         </div>
       )}
-      {noteIfNull && <div className="mt-2 text-[11px] text-slate-500 italic">{noteIfNull}</div>}
+      {noteIfNull && <div className="mt-2 text-xs text-slate-500 italic">{noteIfNull}</div>}
     </div>
   );
 }
@@ -757,8 +757,8 @@ function ScoreBlock({ title, final, raw, tier, tierClass, caps, delta, showRaw, 
 function ThresholdRow({ label, range, className }: { label: string; range: string; className: string }) {
   return (
     <div className="flex items-center justify-between py-1">
-      <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full border ${className}`}>{label}</span>
-      <span className="text-[11px] text-slate-500 font-mono">{range}</span>
+      <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full border ${className}`}>{label}</span>
+      <span className="text-xs text-slate-500 font-mono">{range}</span>
     </div>
   );
 }
@@ -766,10 +766,10 @@ function ThresholdRow({ label, range, className }: { label: string; range: strin
 function WhereToCheck() {
   return (
     <div>
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Where to check</div>
+      <div className="text-xs font-medium text-slate-500 mb-2">Where to check</div>
       <div className="space-y-2 text-xs text-slate-600">
         <div>
-          <div className="font-semibold text-slate-700">Primary</div>
+          <div className="font-medium text-slate-700">Primary</div>
           <ul className="mt-0.5 space-y-0.5 text-slate-500">
             <li>Company IR</li>
             <li>Press releases</li>
@@ -779,14 +779,14 @@ function WhereToCheck() {
           </ul>
         </div>
         <div>
-          <div className="font-semibold text-slate-700">Secondary</div>
+          <div className="font-medium text-slate-700">Secondary</div>
           <ul className="mt-0.5 space-y-0.5 text-slate-500">
             <li>Investor decks</li>
             <li>Conferences (ASH, ASCO)</li>
           </ul>
         </div>
         <div>
-          <div className="font-semibold text-slate-700">Tertiary</div>
+          <div className="font-medium text-slate-700">Tertiary</div>
           <ul className="mt-0.5 space-y-0.5 text-slate-500">
             <li>Fierce / Endpoints / STAT</li>
           </ul>

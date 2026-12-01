@@ -30,13 +30,13 @@ export function Login() {
             <Dna className="w-6 h-6 text-white" />
           </div>
           <div>
-            <div className="text-lg font-bold text-slate-900">CGT Intelligence</div>
+            <div className="text-lg font-medium text-slate-900">CGT Intelligence</div>
             <div className="text-xs text-slate-500">Commercial tracker</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">
+        <div className="bg-white rounded-2xl border border-slate-200 p-8">
+          <h1 className="text-2xl font-medium text-slate-900 mb-2">
             {mode === 'signin' ? 'Sign in' : 'Create account'}
           </h1>
           <p className="text-slate-500 text-sm mb-6">
@@ -83,7 +83,7 @@ export function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 text-white font-medium rounded-lg hover:bg-teal-700 transition-colors disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-800 text-white font-medium rounded-lg hover:bg-teal-900 transition-colors disabled:opacity-50"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               {mode === 'signin' ? 'Sign in' : 'Create account'}
@@ -94,7 +94,7 @@ export function Login() {
             {mode === 'signin' ? "Need an account?" : 'Already have an account?'}{' '}
             <button
               onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); }}
-              className="text-teal-600 font-medium hover:text-teal-700"
+              className="text-teal-800 font-medium hover:text-teal-700"
             >
               {mode === 'signin' ? 'Sign up' : 'Sign in'}
             </button>

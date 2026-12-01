@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh';
 import { CgtAsset, CgtAssetSource, CgtCompany, Tier } from '../types/database';
-import { Building2, Plus, ExternalLink, Search, ChevronRight, X, Save, Gauge, ArrowUpDown, Filter } from 'lucide-react';
-import { SegmentBadge, TierBadge } from './ui/Badge';
+import { Building2, Plus, ExternalLink, Search, X, Save, Gauge, ArrowUpDown, Filter } from 'lucide-react';
+import { SegmentBadge, TierBadge, FlagBadge } from './ui/Badge';
 import { companyPriority } from '../lib/commercialization';
 import { ScoreAssetModal } from './ScoreAssetModal';
 import { NewCompanyScoreModal } from './NewCompanyScoreModal';
@@ -121,7 +121,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
 
   const phaseOptions = ['Approved', 'Filed', 'Phase 3', 'Phase 2', 'Phase 1', 'Preclinical/IND', 'Discontinued', 'Other', 'Unknown'];
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
 
   if (selected) {
     const companyAssets = assets.filter(a => a.company_id === selected.id);
@@ -153,13 +153,13 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Companies</h1>
+          <h1 className="text-2xl font-medium text-slate-900">Companies</h1>
           <p className="text-slate-500 text-sm mt-1">{companies.length} companies · {assets.length} assets</p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setNewCompanyOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 shadow-sm"
+            className="flex h-10 items-center gap-2 rounded-lg bg-teal-800 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-900"
           >
             <Gauge className="w-4 h-4" /> Score a company
           </button>
@@ -236,49 +236,37 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {sorted.map(r => {
           const { company: c, own, scoreLabel, topScore, topAsset, topTier, tier1, anyHold, topPhase } = r;
-          const scoreColor = topScore == null ? 'text-slate-400 bg-slate-50 border-slate-200'
-            : topScore >= 75 ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-            : topScore >= 50 ? 'text-amber-700 bg-amber-50 border-amber-200'
-            : 'text-slate-700 bg-slate-50 border-slate-200';
           return (
             <div
               key={c.id}
-              className="group relative bg-white rounded-xl border border-slate-200 p-5 hover:border-teal-300 transition-colors"
+              className="group relative flex flex-col rounded-2xl border border-slate-900/[0.08] bg-white p-5 transition-colors hover:border-slate-900/20"
             >
-              <button onClick={() => setSelected(c)} className="w-full text-left">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
-                    <Building2 className="w-4 h-4 text-slate-600" />
+              <button onClick={() => setSelected(c)} className="w-full flex-1 text-left">
+                <div className="flex items-start gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium text-slate-900">{c.company_name}</div>
+                    <div className="truncate text-xs text-slate-500">{c.parent_company || c.hq_country || 'Location not recorded'}</div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-slate-900 truncate">{c.company_name}</div>
-                    <div className="text-xs text-slate-500 truncate">{c.parent_company || c.hq_country || '—'}</div>
+                  <div className="text-right">
+                    <div className="font-mono text-2xl font-medium leading-none tabular-nums text-slate-900">{topScore ?? '–'}</div>
+                    <div className="mt-1 text-xs text-slate-500">{scoreLabel}</div>
                   </div>
-                  <div className={`flex flex-col items-center justify-center min-w-[52px] px-2 py-1 rounded-lg border ${scoreColor}`}>
-                    <div className="text-[10px] font-medium uppercase tracking-wide leading-none">{scoreLabel}</div>
-                    <div className="text-lg font-bold leading-tight">{topScore ?? '—'}</div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0 self-center" />
                 </div>
-                <div className="mt-3 flex items-center gap-2 text-xs flex-wrap">
-                  <div><span className="font-semibold text-slate-900">{own.length}</span> <span className="text-slate-500">assets</span></div>
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+                  <span><span className="font-mono tabular-nums text-slate-900">{own.length}</span> {own.length === 1 ? 'asset' : 'assets'}</span>
                   {topTier && <TierBadge tier={topTier} />}
-                  {tier1 > 0 && <div><span className="font-semibold text-emerald-700">{tier1}</span> <span className="text-slate-500">Tier 1</span></div>}
-                  {topPhase && topPhase !== 'Unknown' && (
-                    <span className="px-1.5 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 font-medium">{topPhase}</span>
-                  )}
-                  {anyHold && (
-                    <span className="px-1.5 py-0.5 rounded-md border border-rose-200 bg-rose-50 text-rose-700 font-medium">Hold</span>
-                  )}
+                  {tier1 > 0 && <span><span className="font-mono tabular-nums text-slate-900">{tier1}</span> Priority 1</span>}
+                  {topPhase && topPhase !== 'Unknown' && <span>{topPhase}</span>}
+                  {anyHold && <FlagBadge label="Clinical hold" />}
                 </div>
               </button>
               {topAsset && (
                 <button
                   onClick={(e) => { e.stopPropagation(); openScoring(topAsset); }}
-                  className="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors shadow-sm"
+                  className="mt-4 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 -ml-2 text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-teal-800"
                 >
-                  <Gauge className="w-4 h-4" />
-                  {topAsset.last_reviewed_at ? 'Rescore' : 'Score'} {own.length > 1 ? 'top asset' : 'this asset'}
+                  <Gauge className="h-4 w-4" strokeWidth={1.5} />
+                  {topAsset.last_reviewed_at ? 'Rescore' : 'Score'} {own.length > 1 ? 'top asset' : 'asset'}
                 </button>
               )}
             </div>
@@ -338,13 +326,13 @@ function CompanyDetail({ company, assets, onBack, onOpenAsset, canEdit, onScoreA
               <Building2 className="w-5 h-5 text-teal-700" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">{company.company_name}</h1>
+              <h1 className="text-2xl font-medium text-slate-900">{company.company_name}</h1>
               <div className="text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-3">
                 {company.ticker && <span className="font-mono">{company.ticker}</span>}
                 {company.parent_company && <span>· Parent: {company.parent_company}</span>}
                 {company.hq_country && <span>· {company.hq_country}</span>}
                 {company.website && (
-                  <a href={company.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-teal-600 hover:underline">
+                  <a href={company.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-teal-800 hover:underline">
                     Website <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
@@ -359,7 +347,7 @@ function CompanyDetail({ company, assets, onBack, onOpenAsset, canEdit, onScoreA
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-200 font-semibold text-slate-900 text-sm">Linked assets ({assets.length})</div>
+        <div className="px-5 py-3 border-b border-slate-200 font-medium text-slate-900 text-sm">Linked assets ({assets.length})</div>
         <div className="divide-y divide-slate-100">
           {assets.length === 0 && <div className="px-5 py-8 text-sm text-slate-400 text-center">No assets for this company.</div>}
           {assets.map(a => (
@@ -370,17 +358,17 @@ function CompanyDetail({ company, assets, onBack, onOpenAsset, canEdit, onScoreA
               </button>
               <SegmentBadge segment={a.segment} />
               <div className="text-center min-w-[56px]">
-                <div className="text-[9px] font-medium uppercase tracking-wide text-slate-500 leading-none">
+                <div className="text-xs font-medium text-slate-500 leading-none">
                   CRS
                 </div>
-                <div className="text-sm font-bold text-slate-900 leading-tight">
+                <div className="text-sm font-medium text-slate-900 leading-tight">
                   {a.final_commercial_score}
                 </div>
                 <TierBadge tier={a.commercial_priority_tier} />
               </div>
               <button
                 onClick={() => onScoreAsset(a)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700 shadow-sm"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-900/10 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <Gauge className="w-3.5 h-3.5" /> {a.last_reviewed_at ? 'Rescore' : 'Score'}
               </button>
@@ -418,7 +406,7 @@ function CompanyEdit({ company, onCancel, onSaved }: { company?: CgtCompany; onC
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold text-slate-900">{company ? 'Edit company' : 'Add company'}</h2>
+        <h2 className="font-medium text-slate-900">{company ? 'Edit company' : 'Add company'}</h2>
         <button onClick={onCancel} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>
       </div>
       {error && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</div>}
@@ -435,7 +423,7 @@ function CompanyEdit({ company, onCancel, onSaved }: { company?: CgtCompany; onC
         <textarea value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} rows={3} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
       </div>
       <div className="flex justify-end">
-        <button onClick={save} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50">
+        <button onClick={save} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900 disabled:opacity-50">
           <Save className="w-4 h-4" /> Save
         </button>
       </div>

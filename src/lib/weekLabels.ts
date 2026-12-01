@@ -70,3 +70,13 @@ function formatMonthDay(date: Date): string {
 function formatMonthDayYear(date: Date): string {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
+
+/**
+ * Parse a date-only value ("2026-12-23") as a local calendar date. `new Date()`
+ * reads date-only strings as UTC midnight, which shows the previous day in U.S.
+ * time zones (a Dec 23 PDUFA date rendered as Dec 22).
+ */
+export function parseDateOnly(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(value);
+}

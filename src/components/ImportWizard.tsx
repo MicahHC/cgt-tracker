@@ -234,11 +234,11 @@ export function ImportWizard() {
           <Upload className="w-6 h-6 text-teal-700" />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Import assets from CSV</h2>
+          <h2 className="text-lg font-medium text-slate-900">Import assets from CSV</h2>
           <p className="text-sm text-slate-500 mt-1">Upload a CSV file. You&apos;ll map columns in the next step. Rows are deduplicated by company + asset name.</p>
         </div>
         <div className="flex items-center justify-center gap-3">
-          <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 cursor-pointer">
+          <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-800 text-white rounded-lg font-medium hover:bg-teal-900 cursor-pointer">
             <Upload className="w-4 h-4" />
             Choose CSV file
             <input type="file" accept=".csv,text/csv" onChange={handleFile} className="hidden" />
@@ -255,7 +255,7 @@ export function ImportWizard() {
     return (
       <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-slate-900">Map CSV columns ({rows.length} rows)</h2>
+          <h2 className="font-medium text-slate-900">Map CSV columns ({rows.length} rows)</h2>
           <div>
             <label className="text-xs text-slate-500 mr-2">Default segment</label>
             <select value={defaultSegment} onChange={e => setDefaultSegment(e.target.value as Segment)} className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">
@@ -268,7 +268,7 @@ export function ImportWizard() {
             <div key={f.key} className="flex items-center gap-3">
               <div className="flex-1 text-sm">
                 <div className="font-medium text-slate-900">{f.label}</div>
-                <div className="text-[11px] text-slate-500">{f.target} · {f.kind}</div>
+                <div className="text-xs text-slate-500">{f.target} · {f.kind}</div>
               </div>
               <select
                 value={mapping[f.key] || ''}
@@ -286,7 +286,7 @@ export function ImportWizard() {
           <button
             onClick={() => setStep('review')}
             disabled={!mapping['company_name'] || !mapping['asset_name']}
-            className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900 disabled:opacity-50"
           >
             Review <ArrowRight className="w-4 h-4" />
           </button>
@@ -299,9 +299,9 @@ export function ImportWizard() {
     const preview = rows.slice(0, 5);
     return (
       <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-        <h2 className="font-semibold text-slate-900">Review and import</h2>
+        <h2 className="font-medium text-slate-900">Review and import</h2>
         <div className="text-sm text-slate-600">
-          Ready to import <span className="font-semibold text-slate-900">{rows.length}</span> rows as <span className="font-semibold text-slate-900">{defaultSegment}</span>. Duplicates (same company + asset name) will be updated.
+          Ready to import <span className="font-medium text-slate-900">{rows.length}</span> rows as <span className="font-medium text-slate-900">{defaultSegment}</span>. Duplicates (same company + asset name) will be updated.
         </div>
         <div className="overflow-x-auto border border-slate-200 rounded-lg">
           <table className="text-xs">
@@ -328,7 +328,7 @@ export function ImportWizard() {
         </div>
         <div className="flex justify-between pt-2">
           <button onClick={() => setStep('map')} className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900">← Back to mapping</button>
-          <button onClick={runImport} disabled={importing} className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50">
+          <button onClick={runImport} disabled={importing} className="flex items-center gap-1.5 px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900 disabled:opacity-50">
             {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
             {importing ? 'Importing...' : `Import ${rows.length} rows`}
           </button>
@@ -345,7 +345,7 @@ export function ImportWizard() {
           <Check className="w-5 h-5 text-emerald-700" />
         </div>
         <div>
-          <h2 className="font-semibold text-slate-900">Import complete</h2>
+          <h2 className="font-medium text-slate-900">Import complete</h2>
           <p className="text-sm text-slate-500">{result?.created} created, {result?.updated} updated, {result?.errors.length || 0} errors</p>
         </div>
       </div>
@@ -359,7 +359,7 @@ export function ImportWizard() {
           </ul>
         </div>
       )}
-      <button onClick={() => { setStep('upload'); setRows([]); setMapping({}); setResult(null); }} className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700">
+      <button onClick={() => { setStep('upload'); setRows([]); setMapping({}); setResult(null); }} className="px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900">
         Start new import
       </button>
     </div>

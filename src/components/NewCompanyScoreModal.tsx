@@ -102,7 +102,7 @@ export function NewCompanyScoreModal({ onCancel, onCreated }: Props) {
               <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Score a new company</h2>
+              <h2 className="text-lg font-medium text-slate-900">Score a new company</h2>
               <p className="text-xs text-slate-500">Add a company and its lead asset, then open the rubric.</p>
             </div>
           </div>
@@ -119,7 +119,7 @@ export function NewCompanyScoreModal({ onCancel, onCreated }: Props) {
           <section>
             <div className="flex items-center gap-2 mb-3">
               <Building2 className="w-4 h-4 text-slate-500" />
-              <h3 className="text-sm font-semibold text-slate-900">Company</h3>
+              <h3 className="text-sm font-medium text-slate-900">Company</h3>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <Field label="Company name" required>
@@ -139,7 +139,7 @@ export function NewCompanyScoreModal({ onCancel, onCreated }: Props) {
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
               </Field>
             </div>
-            <p className="text-[11px] text-slate-500 mt-2">
+            <p className="text-xs text-slate-500 mt-2">
               If a company with that name already exists, the new asset will be linked to it instead of creating a duplicate.
             </p>
           </section>
@@ -147,7 +147,7 @@ export function NewCompanyScoreModal({ onCancel, onCreated }: Props) {
           <section>
             <div className="flex items-center gap-2 mb-3">
               <Sparkles className="w-4 h-4 text-slate-500" />
-              <h3 className="text-sm font-semibold text-slate-900">Lead asset</h3>
+              <h3 className="text-sm font-medium text-slate-900">Lead asset</h3>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <Field label="Asset name" required>
@@ -183,7 +183,7 @@ export function NewCompanyScoreModal({ onCancel, onCreated }: Props) {
           <button
             onClick={handleCreate}
             disabled={disabled}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-semibold hover:bg-teal-700 disabled:opacity-50 shadow-sm"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-900 disabled:opacity-50"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             Create & score

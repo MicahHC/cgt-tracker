@@ -2,12 +2,17 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh';
 import { CgtAsset, CgtCompany } from '../types/database';
-import { CalendarClock, ArrowUpRight } from 'lucide-react';
-import { TierBadge, SegmentBadge } from './ui/Badge';
+import { ArrowRight } from 'lucide-react';
+import { TierBadge, SourceTag } from './ui/Badge';
+import { Tier } from '../types/database';
 import { PageKey } from './Layout';
 import { audienceCounts } from '../lib/audienceCounts';
 import { loadAudiences } from '../lib/loadAudiences';
 import { directEvidenceUrl } from '../lib/weeklyBriefFocus';
+import { parseDateOnly } from '../lib/weekLabels';
+import { StageTierChart } from './charts/StageTierChart';
+import { tierSwatch } from './charts/tierColors';
+import { chartTheme } from './charts/chartTheme';
 
 interface DashboardProps {
   onNavigate: (page: PageKey) => void;
@@ -62,7 +67,7 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
   }
 
   if (loading) {
-    return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
+    return <div className="flex h-64 items-center justify-center text-sm text-slate-500">Loading dashboard</div>;
   }
 
   const lateStage = assets.filter(a => a.segment === 'Late Stage');
@@ -79,8 +84,8 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
   const sixMonths = new Date(now);
   sixMonths.setMonth(sixMonths.getMonth() + 6);
   const upcoming = assets
-    .filter(a => a.catalyst_date && !/global launch|source review/i.test(a.key_upcoming_catalyst || '') && new Date(a.catalyst_date) >= now && new Date(a.catalyst_date) <= sixMonths)
-    .sort((a, b) => new Date(a.catalyst_date!).getTime() - new Date(b.catalyst_date!).getTime())
+    .filter(a => a.catalyst_date && !/global launch|source review/i.test(a.key_upcoming_catalyst || '') && parseDateOnly(a.catalyst_date) >= now && parseDateOnly(a.catalyst_date) <= sixMonths)
+    .sort((a, b) => parseDateOnly(a.catalyst_date!).getTime() - parseDateOnly(b.catalyst_date!).getTime())
     .slice(0, 6);
 
   const companyById = new Map(companies.map(c => [c.id, c]));
@@ -106,145 +111,167 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
     .sort((a, b) => b.topAsset.final_commercial_score - a.topAsset.final_commercial_score)
     .slice(0, 5);
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-end justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-          <p className="text-slate-500 mt-1">Commercial intelligence snapshot across all CGT assets.</p>
-        </div>
-      </div>
+  const segments = ['Late Stage', 'Early Stage', 'On-Market', 'ATC'] as const;
+  const stageRows = segments.map((segment) => {
+    const list = assets.filter((a) => a.segment === segment);
+    return { segment, total: list.length, companies: uniqCompanies(list), tiers: TIER_ORDER.map((t) => ({ ...t, count: list.filter((a) => (a.commercial_priority_tier ?? null) === t.tier).length })) };
+  }).filter((row) => row.total > 0);
+  const swatch = tierSwatch(chartTheme());
+  const tierTotals = TIER_ORDER.map((t) => ({ ...t, count: assets.filter((a) => (a.commercial_priority_tier ?? null) === t.tier).length }));
+  const today = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <div>
-            <div className="flex items-baseline justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <div className="font-mono text-[11px] text-teal-700">Portfolio coverage</div>
-                <h2 className="mt-1 text-xl font-medium text-slate-900">Tracked therapy mix</h2>
-              </div>
-              <button onClick={() => onNavigate('assets')} className="font-mono text-xs text-slate-500 hover:text-teal-700">{assets.length.toLocaleString()} assets · {companyCount.toLocaleString()} companies →</button>
+  return (
+    <div className="space-y-8">
+      <header>
+        <div className="font-mono text-xs text-slate-500">{today}</div>
+        <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Dashboard</h1>
+        <p className="mt-1 text-sm text-slate-600">Commercial readiness of tracked cell and gene therapy programs</p>
+      </header>
+
+      <section aria-label="Summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Tracked assets" value={assets.length} note={`${companyCount.toLocaleString()} companies`} onClick={() => onNavigate('assets')} />
+        <StatCard hero label="Late Stage" value={lateStage.length} note={`${lateStageCompanies} companies · ${earlyStage.length} Early Stage in ${earlyStageCompanies}`} onClick={() => onNavigate('assets')} />
+        <StatCard label="On-Market" value={onMarket.length} note={`${onMarketCompanies} companies`} onClick={() => onNavigate('assets')} />
+        <StatCard label="Risk flags" value={clinicalHolds + noMfg} note={`${clinicalHolds} clinical hold · ${noMfg} manufacturing`} onClick={() => onNavigate('assets')} />
+      </section>
+
+      <section className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div>
+              <h2 className="text-base font-medium text-slate-900">Commercial priority by stage</h2>
+              <p className="mt-1 text-sm text-slate-500">Assets per development stage, split by source-reviewed priority tier</p>
             </div>
-            <div className="mt-6 space-y-5">
-              <PortfolioBar label="Late Stage" assets={lateStage.length} companies={lateStageCompanies} max={Math.max(lateStage.length, earlyStage.length, onMarket.length, 1)} tone="teal" />
-              <PortfolioBar label="Early Stage" assets={earlyStage.length} companies={earlyStageCompanies} max={Math.max(lateStage.length, earlyStage.length, onMarket.length, 1)} tone="slate" />
-              <PortfolioBar label="On-Market" assets={onMarket.length} companies={onMarketCompanies} max={Math.max(lateStage.length, earlyStage.length, onMarket.length, 1)} tone="slate" />
-            </div>
+            <button onClick={() => onNavigate('assets')} className="inline-flex items-center gap-1.5 text-sm text-slate-600 transition-colors hover:text-teal-800">
+              All assets <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+            </button>
           </div>
-          <aside className="border-t border-slate-200 pt-5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
-            <div className="font-mono text-[11px] text-slate-500">Audience readiness</div>
-            {audienceError && <p role="alert" className="mt-3 text-sm text-rose-700">Audience counts unavailable. <button className="underline" onClick={refreshAudiences}>Retry</button></p>}
-            {!audienceError && !priorityCounts && <p className="mt-3 text-sm text-slate-500">Loading audience counts</p>}
-            {!audienceError && priorityCounts && <dl className="mt-4 divide-y divide-slate-100 border-y border-slate-100">
-              <AudienceMetric label="Late Stage" value={priorityCounts['Late Stage'] || 0} detail="Expected launch within 24 months" onClick={() => onNavigate('abmaudience')} />
-              <AudienceMetric label="Priority 1" value={priorityCounts['Priority 1'] || 0} detail="Within 18 months" onClick={() => onNavigate('abmaudience')} />
-              <AudienceMetric label="Priority 2" value={priorityCounts['Priority 2'] || 0} detail="19 to 24 months" onClick={() => onNavigate('abmaudience')} />
-            </dl>}
-            <div className="mt-5 border-t border-slate-200 pt-4 text-sm text-slate-600"><span className="font-mono text-lg text-rose-700">{clinicalHolds + noMfg}</span> risk flags <span className="text-slate-400">· {clinicalHolds} hold / {noMfg} manufacturing</span></div>
-          </aside>
+
+          <StageTierChart rows={stageRows} onSelect={() => onNavigate('assets')} />
+
+          <dl className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-900/[0.06] pt-4">
+            {tierTotals.map((t) => (
+              <div key={t.label} className="flex items-center gap-2 text-xs">
+                <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: swatch[t.label] }} />
+                <dt className="text-slate-600">{t.label}</dt>
+                <dd className="font-mono tabular-nums text-slate-900">{t.count}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+          <h2 className="text-base font-medium text-slate-900">Audience readiness</h2>
+          <p className="mt-1 text-sm text-slate-500">ABM audiences with a source-reviewed U.S. launch window</p>
+          {audienceError && <p role="alert" className="mt-4 text-sm text-red-700">Audience counts unavailable. <button className="underline" onClick={refreshAudiences}>Retry</button></p>}
+          {!audienceError && !priorityCounts && <p className="mt-4 text-sm text-slate-500">Loading audience counts</p>}
+          {!audienceError && priorityCounts && (
+            <dl className="mt-4 divide-y divide-slate-900/[0.06]">
+              <AudienceMetric label="Late Stage" value={priorityCounts['Late Stage'] || 0} detail="Launch within 24 months" onClick={() => onNavigate('abmaudience')} />
+              <AudienceMetric label="Priority 1" value={priorityCounts['Priority 1'] || 0} detail="Launch within 18 months" onClick={() => onNavigate('abmaudience')} />
+              <AudienceMetric label="Priority 2" value={priorityCounts['Priority 2'] || 0} detail="Launch in 19 to 24 months" onClick={() => onNavigate('abmaudience')} />
+            </dl>
+          )}
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-slate-900">Top Late-Stage Companies</h2>
-            <button onClick={() => onNavigate('companies')} className="text-xs text-teal-600 hover:text-teal-700 font-medium flex items-center gap-1">
-              View all <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
-          <div className="space-y-2">
-            {topCompanies.length === 0 && <div className="text-sm text-slate-400 py-4 text-center">No late-stage companies yet. Import or score your late-stage list in Admin.</div>}
-            {topCompanies.map(entry => (
-              <button
-                key={entry.topAsset.id}
-                onClick={() => onOpenAsset(entry.topAsset.id)}
-                className="w-full flex items-center gap-3 p-3 border border-slate-100 rounded-lg hover:border-teal-200 hover:bg-teal-50/40 transition-colors text-left"
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-slate-900 text-sm truncate">{entry.company?.company_name || 'Unknown company'}</div>
-                  <div className="text-xs text-slate-500 truncate">
-                    {entry.topAsset.asset_name}{entry.assetCount > 1 ? ` · +${entry.assetCount - 1} more` : ''}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-bold text-slate-900">{entry.topAsset.final_commercial_score}</div>
-                  <TierBadge tier={entry.topAsset.commercial_priority_tier} />
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-slate-900 flex items-center gap-2">
-              <CalendarClock className="w-4 h-4 text-teal-600" />
-              Upcoming catalysts (6 mo)
-            </h2>
-            <button onClick={() => onNavigate('catalysts')} className="text-xs text-teal-600 hover:text-teal-700 font-medium flex items-center gap-1">
-              View all <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
-          <div className="space-y-2">
-            {upcoming.length === 0 && <div className="text-sm text-slate-400 py-4 text-center">No catalysts logged in the next 6 months.</div>}
-            {upcoming.map(a => (
-              <button
-                key={a.id}
-                onClick={() => onOpenAsset(a.id)}
-                className="w-full flex items-center gap-3 p-3 border border-slate-100 rounded-lg hover:border-teal-200 hover:bg-teal-50/40 transition-colors text-left"
-              >
-                <div className="w-12 text-xs font-semibold text-teal-700 bg-teal-50 rounded py-1 text-center flex-shrink-0">
-                  {new Date(a.catalyst_date!).toLocaleDateString('en-US', { month: 'short' })}
-                  <div className="text-[10px] text-teal-600 font-normal">{new Date(a.catalyst_date!).getFullYear()}</div>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-slate-900 text-sm truncate">{a.asset_name}</div>
-                  <div className="text-xs text-slate-500 truncate">{a.key_upcoming_catalyst || 'Milestone'}</div>
-                </div>
-                <SegmentBadge segment={a.segment} />
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold text-slate-900">Recent material changes (30 days)</h2>
-          <button onClick={() => onNavigate('changelog')} className="text-xs text-teal-600 hover:text-teal-700 font-medium flex items-center gap-1">
-            View change log <ArrowUpRight className="w-3 h-3" />
-          </button>
-        </div>
-        <div className="divide-y divide-slate-100">
-          {recentChanges.length === 0 && <div className="text-sm text-slate-400 py-4 text-center">No changes logged recently.</div>}
-          {recentChanges.map(c => (
-            <button
-              key={c.id}
-              onClick={() => onOpenAsset(c.asset_id)}
-              className="w-full flex items-start gap-3 py-3 text-left hover:bg-slate-50 -mx-2 px-2 rounded transition-colors"
-            >
-              <div className="w-1.5 h-1.5 rounded-full bg-teal-500 mt-2" />
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-slate-900">
-                  {c.asset_name || 'Asset'} <span className="text-slate-400 font-normal">— {c.field_changed}</span>
-                </div>
-                {c.why_it_matters && <div className="text-xs text-slate-500 mt-0.5 line-clamp-1">{c.why_it_matters}</div>}
+      <section className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Top Late Stage companies" action="All companies" onAction={() => onNavigate('companies')}>
+          {topCompanies.length === 0 && <Empty>No Priority 1 or 2 Late Stage companies yet</Empty>}
+          {topCompanies.map((entry) => (
+            <Row key={entry.topAsset.id} onClick={() => onOpenAsset(entry.topAsset.id)}>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm text-slate-900">{entry.company?.company_name || 'Unknown company'}</div>
+                <div className="truncate text-xs text-slate-500">{entry.topAsset.asset_name}{entry.assetCount > 1 ? ` · ${entry.assetCount - 1} more` : ''}</div>
               </div>
-              <div className="text-xs text-slate-400 flex-shrink-0">{new Date(c.created_at).toLocaleDateString()}</div>
-            </button>
+              <TierBadge tier={entry.topAsset.commercial_priority_tier} />
+              <div className="w-8 text-right font-mono text-sm tabular-nums text-slate-900">{entry.topAsset.final_commercial_score}</div>
+            </Row>
           ))}
-        </div>
-      </div>
+        </Panel>
+
+        <Panel title="Upcoming catalysts" subtitle="Next 6 months" action="All catalysts" onAction={() => onNavigate('catalysts')}>
+          {upcoming.length === 0 && <Empty>No catalysts logged in the next 6 months</Empty>}
+          {upcoming.map((a) => (
+            <Row key={a.id} onClick={() => onOpenAsset(a.id)}>
+              <div className="w-14 shrink-0 font-mono text-xs tabular-nums text-teal-800">
+                {parseDateOnly(a.catalyst_date!).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm text-slate-900">{a.asset_name}</div>
+                <div className="truncate text-xs text-slate-500">{a.key_upcoming_catalyst || 'Milestone'}</div>
+              </div>
+              <span className="shrink-0 text-xs text-slate-500">{a.segment}</span>
+            </Row>
+          ))}
+        </Panel>
+      </section>
+
+      <Panel title="Recent material changes" subtitle="Last 30 days, source-linked" action="Change log" onAction={() => onNavigate('changelog')}>
+        {recentChanges.length === 0 && <Empty>No source-linked changes in the last 30 days</Empty>}
+        {recentChanges.map((c) => (
+          <div key={c.id} className="flex items-start gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-slate-50">
+            <button onClick={() => onOpenAsset(c.asset_id)} className="min-w-0 flex-1 text-left">
+              <div className="text-sm text-slate-900">{c.asset_name || 'Asset'} <span className="text-slate-500">· {c.field_changed.replace(/_/g, ' ')}</span></div>
+              {c.why_it_matters && <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">{c.why_it_matters}</div>}
+            </button>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span className="font-mono text-xs tabular-nums text-slate-500">{new Date(c.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              <SourceTag href={directEvidenceUrl(c.source_url)}>source</SourceTag>
+            </div>
+          </div>
+        ))}
+      </Panel>
     </div>
   );
 }
 
-function PortfolioBar({ label, assets, companies, max, tone }: { label: string; assets: number; companies: number; max: number; tone: 'teal' | 'slate' }) {
-  const width = `${Math.max((assets / max) * 100, assets ? 3 : 0)}%`;
-  return <div className="grid grid-cols-[112px_minmax(0,1fr)_90px] items-center gap-4"><div><div className="text-sm font-medium text-slate-800">{label}</div><div className="text-xs text-slate-500">{companies} companies</div></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${tone === 'teal' ? 'bg-teal-600' : 'bg-slate-400'}`} style={{ width }} /></div><div className="font-mono text-right text-sm text-slate-800">{assets}</div></div>;
+// Priority tiers in chart order. One accent leads (Priority 1); the rest step
+// down through light teal and neutral greys.
+const TIER_ORDER: { tier: Tier | null; label: string; fill: string }[] = [
+  { tier: 'Tier 1', label: 'Priority 1', fill: 'bg-teal-700' },
+  { tier: 'Tier 2', label: 'Priority 2', fill: 'bg-teal-300' },
+  { tier: 'Watchlist', label: 'Watchlist', fill: 'bg-slate-400' },
+  { tier: 'Deprioritized', label: 'Deprioritized', fill: 'bg-slate-300' },
+  { tier: 'Excluded', label: 'Excluded', fill: 'bg-slate-200' },
+  { tier: null, label: 'Unscored', fill: 'bg-slate-100' },
+];
+
+function StatCard({ label, value, note, onClick, hero = false }: { label: string; value: number; note: string; onClick: () => void; hero?: boolean }) {
+  return (
+    <button onClick={onClick} className={`stat-card rounded-2xl border border-slate-900/[0.08] bg-white p-5 text-left transition-colors hover:border-slate-900/20 ${hero ? 'stat-hero' : ''}`}>
+      <div className="text-sm text-slate-600">{label}</div>
+      <div className="kpi-figure mt-3 font-mono text-3xl font-medium tabular-nums tracking-[-0.02em] text-slate-900">{value.toLocaleString()}</div>
+      <div className="mt-1.5 text-xs text-slate-500">{note}</div>
+    </button>
+  );
+}
+
+function Panel({ title, subtitle, action, onAction, children }: { title: string; subtitle?: string; action: string; onAction: () => void; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-slate-900/[0.08] bg-white p-3">
+      <div className="flex items-baseline justify-between gap-4 px-3 pb-2 pt-3">
+        <div>
+          <h2 className="text-base font-medium text-slate-900">{title}</h2>
+          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+        </div>
+        <button onClick={onAction} className="inline-flex items-center gap-1.5 text-sm text-slate-600 transition-colors hover:text-teal-800">
+          {action} <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+        </button>
+      </div>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+function Row({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return <button onClick={onClick} className="flex h-14 w-full items-center gap-4 rounded-lg px-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700">{children}</button>;
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <div className="px-3 py-6 text-sm text-slate-500">{children}</div>;
 }
 
 function AudienceMetric({ label, value, detail, onClick }: { label: string; value: number; detail: string; onClick: () => void }) {
-  return <button onClick={onClick} className="flex w-full items-baseline justify-between gap-4 py-3 text-left hover:text-teal-700"><span><span className="block text-sm font-medium text-slate-800">{label}</span><span className="block text-xs text-slate-500">{detail}</span></span><span className="font-mono text-lg text-slate-900">{value}</span></button>;
+  return <button onClick={onClick} className="flex w-full items-center justify-between gap-4 py-4 text-left transition-colors hover:text-teal-800"><span><span className="block text-sm text-slate-900">{label}</span><span className="block text-xs text-slate-500">{detail}</span></span><span className="kpi-figure font-mono text-2xl font-medium tabular-nums text-slate-900">{value}</span></button>;
 }

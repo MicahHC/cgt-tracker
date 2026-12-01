@@ -85,11 +85,11 @@ export const MARKET_ATTRACTIVENESS_RUBRIC: Record<number, string> = {
 
 export function tierColor(tier: Tier | null | undefined): string {
   switch (tier) {
-    case 'Tier 1': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-    case 'Tier 2': return 'bg-blue-100 text-blue-700 border-blue-200';
-    case 'Watchlist': return 'bg-amber-100 text-amber-700 border-amber-200';
-    case 'Deprioritized': return 'bg-slate-100 text-slate-600 border-slate-200';
-    case 'Excluded': return 'bg-red-100 text-red-700 border-red-200';
-    default: return 'bg-slate-50 text-slate-500 border-slate-200';
+    case 'Tier 1': return 'bg-teal-50 text-teal-800 border-teal-700/20';
+    case 'Tier 2': return 'bg-slate-50 text-teal-700 border-teal-700/15';
+    case 'Watchlist': return 'bg-slate-50 text-amber-800 border-amber-700/20';
+    case 'Excluded': return 'bg-slate-50 text-red-700 border-red-700/20';
+    default: return 'bg-slate-50 text-slate-600 border-slate-900/10';
   }
 }
+

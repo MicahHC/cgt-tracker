@@ -64,8 +64,8 @@ export function AssetDetail({ assetId, onBack }: Props) {
     load();
   }
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
-  if (!asset) return <div className="text-slate-500">Asset not found. <button onClick={onBack} className="text-teal-600">Back</button></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
+  if (!asset) return <div className="text-slate-500">Asset not found. <button onClick={onBack} className="text-teal-800">Back</button></div>;
 
   if (editing) {
     return (
@@ -115,7 +115,7 @@ export function AssetDetail({ assetId, onBack }: Props) {
               </button>
               <button
                 onClick={() => setScoring(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-teal-600 text-white rounded-lg hover:bg-teal-700 shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-teal-800 text-white rounded-lg hover:bg-teal-900"
               >
                 <Gauge className="w-3.5 h-3.5" /> Score asset
               </button>
@@ -137,7 +137,7 @@ export function AssetDetail({ assetId, onBack }: Props) {
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-slate-900">{asset.asset_name}</h1>
+              <h1 className="text-2xl font-medium text-slate-900">{asset.asset_name}</h1>
               <SegmentBadge segment={asset.segment} />
               {asset.last_reviewed_at && <ConfidenceBadge level={asset.confidence_level} />}
             </div>
@@ -205,7 +205,7 @@ export function AssetDetail({ assetId, onBack }: Props) {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 className="font-semibold text-slate-900 mb-3 flex items-center gap-2"><CalendarClock className="w-4 h-4 text-teal-600" /> Upcoming catalyst</h2>
+        <h2 className="font-medium text-slate-900 mb-3 flex items-center gap-2"><CalendarClock className="w-4 h-4 text-teal-800" /> Upcoming catalyst</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Catalyst" value={asset.key_upcoming_catalyst} />
           <Field label="Catalyst date" value={asset.catalyst_date} />
@@ -236,13 +236,13 @@ function ScoreCard({ title, subtitle, raw, final, caps, tier, inputs }: {
     <div className="bg-white rounded-xl border border-slate-200 p-6">
       <div className="flex items-start justify-between mb-4">
         <div>
-          <div className="text-sm font-semibold text-slate-900">{title}</div>
+          <div className="text-sm font-medium text-slate-900">{title}</div>
           <div className="text-xs text-slate-500">{subtitle}</div>
         </div>
         <TierBadge tier={tier} />
       </div>
       <div className="flex items-end gap-3 mb-4">
-        <div className="text-4xl font-bold text-slate-900">{final}</div>
+        <div className="text-4xl font-medium text-slate-900">{final}</div>
         <div className="text-sm text-slate-400 mb-1">/ 100</div>
         {capped && <div className="text-xs text-amber-600 mb-1">(raw {raw})</div>}
       </div>
@@ -273,7 +273,7 @@ function ScoreCard({ title, subtitle, raw, final, caps, tier, inputs }: {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5">
-      <h2 className="font-semibold text-slate-900 mb-3 text-sm">{title}</h2>
+      <h2 className="font-medium text-slate-900 mb-3 text-sm">{title}</h2>
       <div className="space-y-2.5">{children}</div>
     </div>
   );
@@ -283,7 +283,7 @@ function Field({ label, value, multiline = false }: { label: string; value: stri
   const display = value ? String(value) : '';
   return (
     <div>
-      <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{label}</div>
+      <div className="text-xs font-medium text-slate-500">{label}</div>
       {display ? (
         <div className={`text-sm text-slate-900 ${multiline ? 'whitespace-pre-wrap' : ''}`}>{display}</div>
       ) : (
