@@ -14,7 +14,7 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${value}T00:00:00Z`));
 }
 
-export function MarketDemandPage({ onOpenTrials }: { onOpenTrials: () => void }) {
+export function MarketDemandPage() {
   const [movement, setMovement] = useState<Movement | null>(null);
   const [runs, setRuns] = useState<SnapshotRun[]>([]);
   const [demand, setDemand] = useState<DemandObservation[]>([]);
@@ -56,13 +56,13 @@ export function MarketDemandPage({ onOpenTrials }: { onOpenTrials: () => void })
   const recentDemand = useMemo(() => demand.filter((record) => record.monthly_search_volume !== null).sort((a, b) => (b.monthly_search_volume ?? 0) - (a.monthly_search_volume ?? 0)).slice(0, 8), [demand]);
 
   if (state === 'loading') return <div className="flex h-64 items-center justify-center"><div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-teal-700" /></div>;
-  return <div className="mx-auto max-w-7xl space-y-8 pb-10">
+  return <div className="space-y-8 pb-10">
     <header className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
       <div><div className="font-mono text-xs text-slate-500">Evidence workspace</div><h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Market intelligence</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Verified U.S. development activity and buyer-demand evidence, kept separate so planning decisions have an auditable source.</p></div>
       <div className="max-w-sm rounded-2xl border border-slate-900/[0.08] bg-white px-4 py-3 text-sm leading-6 text-slate-600"><span className="font-medium text-slate-900">Decision rule</span><br /> prioritize only when a source-backed demand signal and a relevant pipeline signal overlap.</div>
     </header>
 
-    <MarketSignals onOpenTrials={onOpenTrials} />
+    <MarketSignals />
 
     {state === 'setup-required' ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-6"><div className="flex gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" /><div><h2 className="font-medium text-amber-950">Evidence pipeline is not deployed</h2><p className="mt-1 text-sm leading-6 text-amber-900">{error}</p><p className="mt-3 text-sm text-amber-900">No pipeline volume or buyer-demand claims are shown until the snapshot job and source tables are live.</p></div></div></section> : <>
       {latestRun && latestRun.snapshot_week !== currentRun?.snapshot_week && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Latest run ({latestRun.snapshot_week}) is {latestRun.status}. Showing the latest completed snapshot instead.</div>}

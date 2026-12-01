@@ -98,7 +98,7 @@ function Workspace() {
       case 'catalysts': return <CatalystsPage onOpenAsset={openAsset} />;
       case 'weeklybrief': return <WeeklyBriefPage onOpenAsset={openAsset} />;
       case 'abmaudience': return <AbmAudiencePage />;
-      case 'marketintelligence': return <MarketDemandPage onOpenTrials={() => navigate('trials')} />;
+      case 'marketintelligence': return <MarketDemandPage />;
       case 'trials': return <TrialsPage />;
       case 'landscape': return <LandscapePage />;
       case 'admin': return <AdminPage />;

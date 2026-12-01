@@ -120,7 +120,7 @@ export function Layout({ currentPage, onNavigate, children }: LayoutProps) {
         </select>
       </div>
       <main className="min-w-0 flex-1">
-        <div className="mx-auto max-w-[1520px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </div>
       </main>

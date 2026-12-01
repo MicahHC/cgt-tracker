@@ -82,7 +82,6 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
   const earlyStageCompanies = uniqCompanies(earlyStage);
   const onMarketCompanies = uniqCompanies(onMarket);
   const clinicalHolds = assets.filter(a => a.clinical_hold).length;
-  const noMfg = assets.filter(a => a.no_manufacturing_pathway).length;
 
   const now = new Date();
   now.setHours(0, 0, 0, 0);
@@ -134,10 +133,10 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
       </header>
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Tracked assets" value={assets.length} note={`${companyCount.toLocaleString()} companies`} onClick={() => onNavigate('assets')} />
-        <StatCard hero label="Late Stage" value={lateStage.length} note={`${lateStageCompanies} companies · ${earlyStage.length} Early Stage in ${earlyStageCompanies}`} onClick={() => onNavigate('assets')} />
+        <StatCard label="Tracked assets" value={assets.length} note={`${companyCount.toLocaleString()} companies · ${clinicalHolds} on clinical hold`} onClick={() => onNavigate('assets')} />
+        <StatCard hero label="Late Stage" value={lateStage.length} note={`${lateStageCompanies} companies`} onClick={() => onNavigate('assets')} />
+        <StatCard label="Early Stage" value={earlyStage.length} note={`${earlyStageCompanies} companies`} onClick={() => onNavigate('assets')} />
         <StatCard label="On-Market" value={onMarket.length} note={`${onMarketCompanies} companies`} onClick={() => onNavigate('assets')} />
-        <StatCard label="Risk flags" value={clinicalHolds + noMfg} note={`${clinicalHolds} clinical hold · ${noMfg} manufacturing`} onClick={() => onNavigate('assets')} />
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

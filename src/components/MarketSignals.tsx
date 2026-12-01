@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { EChart } from './charts/EChart';
 import { axisBase, chartTheme, reducedMotion, rgba, tooltipBase, type TooltipParam } from './charts/chartTheme';
-import { PipelineGrid, type PipelineSelection } from './charts/PipelineGrid';
-import { ACTIVE, ALL_PFM, trialLinkParams } from '../lib/trialFilters';
 
 type Momentum = { modality: string; last12: number; prior12: number };
 type Sponsor = { sponsor_name: string; sponsor_class: string | null; starts: number; top_modality: string; modalities: number };
@@ -25,19 +23,13 @@ const monthYear = (iso: string) => { const [y, m] = iso.split('-'); return `${MO
 const monthBefore = (iso: string) => { const [y, m] = iso.split('-').map(Number); return m === 1 ? `${MONTHS[11]} ${y - 1}` : `${MONTHS[m - 2]} ${y}`; };
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
-export function MarketSignals({ onOpenTrials }: { onOpenTrials: () => void }) {
+export function MarketSignals() {
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     supabase.rpc('trial_market_summary').then(({ data: d, error: e }) => { if (e) setError(e.message); else setData(d as Summary); });
   }, []);
-
-  const openInTrials = (sel: PipelineSelection) => {
-    if (!sel.modality && !sel.phase) return;
-    trialLinkParams({ modality: sel.modality ?? ALL_PFM, phase: sel.phase, status: ACTIVE });
-    onOpenTrials();
-  };
 
   if (error) return <p role="alert" className="text-sm text-red-700">Registry signals unavailable: {error}</p>;
   if (!data) return <div className="h-[420px] animate-pulse rounded-2xl bg-slate-100" aria-label="Loading registry signals" />;
@@ -51,9 +43,6 @@ export function MarketSignals({ onOpenTrials }: { onOpenTrials: () => void }) {
         <div className="font-mono text-xs text-slate-500">ClinicalTrials.gov · {data.snapshot_week} · nine PFM modalities</div>
         <h2 id="signals-title" className="mt-1 text-xl font-medium tracking-[-0.01em] text-slate-900">Registry signals</h2>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Where U.S. development activity is moving, from the complete weekly registry snapshot. These are observed studies, not buyer demand</p>
-      </div>
-      <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6 sm:p-8">
-        <PipelineGrid cells={data.pipeline} total={data.active_total} onSelect={openInTrials} actionHint="Select a number to open those studies in Trials" />
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
