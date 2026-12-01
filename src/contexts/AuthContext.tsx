@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+
+// Email domains that can create their own account (mirrors cgt_allowed_domains).
+export const ALLOWED_DOMAINS = ['precisionformedicine.com', 'supremeopti.com'];
 import type { CgtUser, UserRole } from '../types/database';
 
 interface AuthContextType {
@@ -63,8 +66,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       return { error: error ? new Error(error.message === 'Invalid login credentials' ? 'Email or password is incorrect' : error.message) : null };
     },
-    // Accounts are created by an admin; the app has no public sign-up.
-    signUp: async () => ({ error: new Error('Accounts are created by an administrator') }),
+    // Self sign-up is open to approved email domains; the database refuses
+    // any other address. A confirmation email completes the account.
+    signUp: async (email, password, name) => {
+      const address = email.trim().toLowerCase();
+      if (!ALLOWED_DOMAINS.some((d) => address.endsWith(`@${d}`))) {
+        return { error: new Error('Use your Precision for Medicine or Supreme email address') };
+      }
+      const { error } = await supabase.auth.signUp({ email: address, password, options: { data: { name: name.trim() }, emailRedirectTo: window.location.origin } });
+      if (!error) return { error: null };
+      return { error: new Error(/database error|approved organization/i.test(error.message) ? 'Use your Precision for Medicine or Supreme email address' : /already registered/i.test(error.message) ? 'An account with this email exists. Sign in or reset your password.' : error.message) };
+    },
     sendPasswordReset: async (email) => {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
       return { error: error ? new Error(error.message) : null };

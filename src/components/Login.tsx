@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
-type Mode = 'signin' | 'reset' | 'sent';
+type Mode = 'signin' | 'signup' | 'reset' | 'sent' | 'confirm';
 
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-1 focus:ring-teal-700';
 const primary = 'flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-teal-800 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-900 disabled:opacity-50';
@@ -25,10 +25,11 @@ function Shell({ title, subtitle, children }: { title: string; subtitle: string;
 }
 
 export function Login() {
-  const { signIn, sendPasswordReset } = useAuth();
+  const { signIn, signUp, sendPasswordReset } = useAuth();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -36,10 +37,20 @@ export function Login() {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    const result = mode === 'signin' ? await signIn(email, password) : await sendPasswordReset(email);
+    if (mode === 'signup' && password.length < 10) { setLoading(false); setError('Use at least 10 characters for the password'); return; }
+    const result = mode === 'signin' ? await signIn(email, password) : mode === 'signup' ? await signUp(email, password, name) : await sendPasswordReset(email);
     setLoading(false);
     if (result.error) setError(result.error.message);
     else if (mode === 'reset') setMode('sent');
+    else if (mode === 'signup') setMode('confirm');
+  }
+
+  if (mode === 'confirm') {
+    return (
+      <Shell title="Confirm your email" subtitle={`We sent a confirmation link to ${email}. Open it to finish creating your account, then sign in.`}>
+        <button onClick={() => { setMode('signin'); setPassword(''); }} className="text-sm text-teal-800 hover:text-teal-900">Back to sign in</button>
+      </Shell>
+    );
   }
 
   if (mode === 'sent') {
@@ -51,12 +62,25 @@ export function Login() {
   }
 
   return (
-    <Shell title={mode === 'signin' ? 'Sign in' : 'Reset password'} subtitle={mode === 'signin' ? 'Clinical trial activity across cell, gene and targeted therapies' : 'We will email you a link to choose a new password'}>
+    <Shell title={mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create an account' : 'Reset password'} subtitle={mode === 'signin' ? 'Clinical trial activity across cell, gene and targeted therapies' : mode === 'signup' ? 'For Precision for Medicine and Supreme email addresses' : 'We will email you a link to choose a new password'}>
       <form onSubmit={submit} className="space-y-4">
+        {mode === 'signup' && (
+          <label className="block">
+            <span className="mb-1.5 block text-sm text-slate-700">Name</span>
+            <input id="signup-name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required className={input} />
+          </label>
+        )}
         <label className="block">
           <span className="mb-1.5 block text-sm text-slate-700">Email</span>
           <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className={input} />
         </label>
+        {mode === 'signup' && (
+          <label className="block">
+            <span className="mb-1.5 block text-sm text-slate-700">Password</span>
+            <input id="signup-password" type="password" autoComplete="new-password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} required className={input} />
+            <span className="mt-1 block text-xs text-slate-500">At least 10 characters</span>
+          </label>
+        )}
         {mode === 'signin' && (
           <label className="block">
             <span className="mb-1.5 flex items-baseline justify-between text-sm text-slate-700">
@@ -69,11 +93,11 @@ export function Login() {
         {error && <p role="alert" className="rounded-lg border border-red-700/20 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
         <button type="submit" disabled={loading} className={primary}>
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          {mode === 'signin' ? 'Sign in' : 'Send reset link'}
+          {mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'}
         </button>
-        {mode === 'reset' && <button type="button" onClick={() => { setMode('signin'); setError(null); }} className="w-full text-center text-sm text-slate-500 hover:text-teal-800">Back to sign in</button>}
+        {(mode === 'reset' || mode === 'signup') && <button type="button" onClick={() => { setMode('signin'); setError(null); }} className="w-full text-center text-sm text-slate-500 hover:text-teal-800">Back to sign in</button>}
       </form>
-      {mode === 'signin' && <p className="mt-6 text-center text-xs text-slate-500">Accounts are created by an administrator</p>}
+      {mode === 'signin' && <p className="mt-6 text-center text-sm text-slate-600">New here? <button type="button" onClick={() => { setMode('signup'); setError(null); setPassword(''); }} className="font-medium text-teal-800 hover:text-teal-900">Create an account</button><span className="mt-1 block text-xs text-slate-500">With a Precision for Medicine or Supreme email</span></p>}
     </Shell>
   );
 }
