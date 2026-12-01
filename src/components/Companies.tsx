@@ -190,7 +190,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
             { v: 'Late Stage', l: 'Late Stage' },
             { v: 'Early Stage', l: 'Early Stage' },
             { v: 'On-Market', l: 'On-Market' },
-            { v: 'launch24', l: 'Launch within 24 months (Priority 1-2)' },
+            { v: 'launch24', l: 'Priority 1 or 2' },
           ]} />
           <FilterSelect value={tierFilter} onChange={setTierFilter} options={[
             { v: 'all', l: 'All priorities' },

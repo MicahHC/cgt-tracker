@@ -213,7 +213,7 @@ function Th({ children, onClick, active, dir, align = 'left' }: {
   );
 }
 
-const OPTION_LABEL: Record<string, string> = { all: 'All', 'Tier 1': 'Priority 1', 'Tier 2': 'Priority 2', launch24: 'Launch within 24 months (Priority 1-2)' };
+const OPTION_LABEL: Record<string, string> = { all: 'All', 'Tier 1': 'Priority 1', 'Tier 2': 'Priority 2', launch24: 'Priority 1 or 2' };
 
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: string[] }) {
   return (

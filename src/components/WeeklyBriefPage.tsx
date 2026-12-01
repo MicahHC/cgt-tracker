@@ -126,8 +126,8 @@ function formatChangeValue(field: string | null | undefined, value: string | nul
 
 function priorityDisplayCopy(value: string | null | undefined): string {
   return (value || '')
-    .replace(/\bCommercial tier\b/g, 'Audience priority')
-    .replace(/\bcommercial tier\b/g, 'audience priority')
+    .replace(/\bCommercial tier\b/g, 'Priority')
+    .replace(/\bcommercial tier\b/g, 'priority')
     .replace(/\btier rule\b/g, 'priority rule')
     .replace(/\bTier-1\b/g, 'Priority 1')
     .replace(/\bTier 1\b/g, 'Priority 1')
@@ -712,7 +712,7 @@ function AssetBrief({ onOpenAsset, abm = false }: Props) {
         </div>
         <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Weekly brief</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-          Source-linked changes across ATCs, Late Stage and On-Market therapies. Review the original document before acting
+          Source-linked changes across tracked Early Stage, Late Stage and On-Market therapies. Review the original document before acting
         </p>
         {(focusedChanges.length > 0 || focusedScores.length > 0 || (runs?.materialSignals ?? 0) > 0 || (showLegacyEngagement && showAudienceEngagementBrief)) && (
           <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
@@ -757,7 +757,7 @@ function AssetBrief({ onOpenAsset, abm = false }: Props) {
           <Stat label="On-Market with changes" value={focusCounts['On Market']} icon={Activity} color="blue" />
         </div>
         {focusedChanges.length === 0 && (
-          <p className="text-sm text-slate-500 mt-4">No material changes have been logged for these audiences {isCurrentWeek ? 'yet this week' : 'in this reporting week'}. This is not confirmation that every account was reviewed.</p>
+          <p className="text-sm text-slate-500 mt-4">No material changes have been logged for tracked assets {isCurrentWeek ? 'yet this week' : 'in this reporting week'}. This is not confirmation that every account was reviewed.</p>
         )}
       </section>
 
@@ -807,9 +807,9 @@ function AssetBrief({ onOpenAsset, abm = false }: Props) {
               <Sparkles className="w-3 h-3" />
               Highlights
             </span>
-            <h2 className="prestige-section-title mt-3">Material changes in focus audiences</h2>
+            <h2 className="prestige-section-title mt-3">Material changes this week</h2>
             <p className="text-sm text-slate-500 mt-2 max-w-xl leading-relaxed">
-              ATC, Late Stage, and On-Market updates first; phase moves, filings, FDA decisions, manufacturing, and commercial readiness where logged.
+              Late Stage and On-Market updates first; phase moves, filings, FDA decisions, manufacturing and commercial readiness where logged.
             </p>
           </div>
           <div className="text-xs font-medium text-slate-500">
@@ -1092,7 +1092,7 @@ function AssetBrief({ onOpenAsset, abm = false }: Props) {
                   <div className="flex flex-wrap items-center gap-3 mt-2">
                     {s.prev_commercial_tier && s.prev_commercial_tier !== s.commercial_priority_tier && (
                       <div className="inline-flex items-center gap-1.5 text-xs">
-                        <span className="text-slate-500">Audience priority:</span>
+                        <span className="text-slate-500">Priority:</span>
                         <span className={`px-2 py-0.5 rounded font-medium ${tierColor(s.prev_commercial_tier)}`}>{priorityLabel(s.prev_commercial_tier)}</span>
                         <ArrowUpRight className="w-3 h-3 text-slate-400" />
                         <span className={`px-2 py-0.5 rounded font-medium ${tierColor(s.commercial_priority_tier)}`}>{priorityLabel(s.commercial_priority_tier)}</span>

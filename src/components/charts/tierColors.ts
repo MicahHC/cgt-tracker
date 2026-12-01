@@ -9,10 +9,10 @@ export function tierColors(t: ChartTheme): Record<string, unknown> {
     Watchlist: t.neutral[0],
     Deprioritized: t.neutral[1],
     Excluded: t.neutral[2],
-    'On-Market (no launch tier)': t.neutral[3],
+    'On market': t.neutral[3],
   };
 }
 export function tierSwatch(t: ChartTheme): Record<string, string> {
-  return { 'Priority 1': t.accent, 'Priority 2': t.dark ? t.blue[1] : t.accentDeep, Watchlist: t.neutral[0], Deprioritized: t.neutral[1], Excluded: t.neutral[2], 'On-Market (no launch tier)': t.neutral[3] };
+  return { 'Priority 1': t.accent, 'Priority 2': t.dark ? t.blue[1] : t.accentDeep, Watchlist: t.neutral[0], Deprioritized: t.neutral[1], Excluded: t.neutral[2], 'On market': t.neutral[3] };
 }
 

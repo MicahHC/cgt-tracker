@@ -117,7 +117,7 @@ export function Dashboard({ onNavigate, onOpenAsset, abm = false }: DashboardPro
     .sort((a, b) => b.topAsset.final_commercial_score - a.topAsset.final_commercial_score)
     .slice(0, 5);
 
-  const segments = ['Late Stage', 'Early Stage', 'On-Market', 'ATC'] as const;
+  const segments = ['Late Stage', 'Early Stage', 'On-Market'] as const;
   const stageRows = segments.map((segment) => {
     const list = assets.filter((a) => a.segment === segment);
     return { segment, total: list.length, companies: uniqCompanies(list), tiers: TIER_ORDER.map((t) => ({ ...t, count: list.filter((a) => (a.commercial_priority_tier ?? null) === t.tier).length })) };
@@ -240,7 +240,7 @@ const TIER_ORDER: { tier: Tier | null; label: string; fill: string }[] = [
   { tier: 'Watchlist', label: 'Watchlist', fill: 'bg-slate-400' },
   { tier: 'Deprioritized', label: 'Deprioritized', fill: 'bg-slate-300' },
   { tier: 'Excluded', label: 'Excluded', fill: 'bg-slate-200' },
-  { tier: null, label: 'On-Market (no launch tier)', fill: 'bg-slate-100' },
+  { tier: null, label: 'On market', fill: 'bg-slate-100' },
 ];
 
 function StatCard({ label, value, note, onClick, hero = false }: { label: string; value: number; note: string; onClick: () => void; hero?: boolean }) {

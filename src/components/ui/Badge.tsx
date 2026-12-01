@@ -37,7 +37,7 @@ function tierTone(tier: Tier | null | undefined): Tone {
 }
 
 export function TierBadge({ tier }: { tier: Tier | null | undefined }) {
-  if (!tier) return <StatusTag label="No launch tier" tone="faint" muted />;
+  if (!tier) return <StatusTag label="Not tiered" tone="faint" muted />;
   return <StatusTag label={tier === 'Tier 1' ? 'Priority 1' : tier === 'Tier 2' ? 'Priority 2' : tier} tone={tierTone(tier)} muted={tier === 'Deprioritized'} />;
 }
 
