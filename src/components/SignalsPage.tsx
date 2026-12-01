@@ -64,7 +64,7 @@ export function SignalsPage() {
         return { key, label: MON[d.getUTCMonth()], n: completions.filter((e) => e.date.startsWith(key)).length };
       }),
       readouts: completions.filter((e) => ['PHASE2', 'PHASE2, PHASE3', 'PHASE3'].includes(e.phase ?? '')),
-      announced: us.news.filter((n) => n.link_status === 'announced' && m(n)),
+      announced: us.news.filter((n) => n.link_status === 'announced' && m(n) && n.published_at.slice(0, 10) >= addDays(today, -30)),
       regs, fitsWeek: regs.filter((r) => r.first_posted >= week && r.disposition === 'lead').length,
       regsByDay: Array.from({ length: 14 }, (_, k) => { const d = addDays(today, k - 14); const day = regs.filter((r) => r.first_posted === d); return { d, all: day.length, fit: day.filter((r) => r.disposition === 'lead').length }; }),
       changes: us.changes.filter((c) => m(c) && ind(c)),
@@ -109,12 +109,12 @@ export function SignalsPage() {
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="flex flex-col">
           <H title="Coming up" sub="Readouts (primary completions) by month" />
-          <div className={`${stage} flex-1`}><Columns data={v.byMonth} /></div>
+          <div className={`${stage} h-[420px]`}><Columns data={v.byMonth} /></div>
         </div>
         <div className="flex flex-col">
           <H title="Next readouts" sub="Phase 2 and 3, soonest first" />
-          <ul className={`${card} flex-1 divide-y divide-slate-900/[0.05] !py-1`}>
-            {(allReadouts ? v.readouts.slice(0, 60) : v.readouts.slice(0, 6)).map((e) => (
+          <ul className={`${card} h-[420px] divide-y divide-slate-900/[0.05] !py-1 ${allReadouts ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+            {(allReadouts ? v.readouts : v.readouts.slice(0, 7)).map((e) => (
               <li key={e.nct_id} className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
                 <span className="font-mono text-xs text-slate-500">{dayLabel(e.date).replace(/ \d{4}$/, '')}</span>
                 <div className="min-w-0">
@@ -126,20 +126,20 @@ export function SignalsPage() {
             ))}
             {!v.readouts.length && <li className="py-3 text-sm text-slate-500">None in this view.</li>}
           </ul>
-          {v.readouts.length > 6 && <button onClick={() => setAllReadouts((x) => !x)} className="mt-2 self-start text-sm text-teal-800 hover:text-teal-900">{allReadouts ? 'Show fewer' : `Show all ${v.readouts.length}`}</button>}
+          {v.readouts.length > 7 && <button onClick={() => setAllReadouts((x) => !x)} className="mt-2 self-start text-sm text-teal-800 hover:text-teal-900">{allReadouts ? 'Show fewer' : `Show all ${v.readouts.length}`}</button>}
         </div>
       </section>
 
       <section>
-        <H title="New" sub="Last 14 days" />
-        <div className="grid gap-6 lg:grid-cols-3">
+        <H title="New" sub="Registrations and changes from ClinicalTrials.gov, announcements from releases and filings" />
+        <div className={`grid gap-6 ${v.changes.length ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
           <div className={`${stage} flex flex-col`}>
-            <Mini label="New U.S. registrations" n={v.regs.length} />
+            <Mini label="New U.S. registrations · 14 days" n={v.regs.length} />
             <DayBars days={v.regsByDay} />
-            <div className="mt-3 flex gap-4 text-xs text-slate-500"><Key c="bg-teal-600" l="Fit the profile" /><Key c="bg-slate-300" l="Other" /></div>
+            <div className="mt-3 flex gap-4 text-xs text-slate-500"><Key c="bg-teal-600" l="Fit the profile" /><Key c="bg-slate-300" l="Other" /><Key c="bg-white/10" l="Weekend, no postings" /></div>
           </div>
           <div className={card}>
-            <Mini label="Announced, not yet registered" n={v.announced.length} />
+            <Mini label="Announced, not yet registered · 30 days" n={v.announced.length} />
             <ul className="mt-3 space-y-2.5 text-sm">
               {v.announced.slice(0, 5).map((n) => (
                 <li key={n.id}>
@@ -150,8 +150,8 @@ export function SignalsPage() {
               {!v.announced.length && <li className="text-slate-500">None in this view.</li>}
             </ul>
           </div>
-          <div className={card}>
-            <Mini label="Status changes" n={v.changes.length} />
+          {v.changes.length > 0 && <div className={card}>
+            <Mini label="Status changes · 30 days" n={v.changes.length} />
             <ul className="mt-3 space-y-2.5 text-sm">
               {v.changes.slice(0, 5).map((c) => (
                 <li key={c.id}>
@@ -159,9 +159,8 @@ export function SignalsPage() {
                   <div className="text-xs text-slate-500">{c.change_type === 'status' ? `${statusLabel(c.old_value ?? '')} → ${statusLabel(c.new_value ?? '')}` : c.change_type === 'us_sites' ? `U.S. sites ${c.old_value} → ${c.new_value}` : `Completion ${dayLabel(c.old_value)} → ${dayLabel(c.new_value)}`}</div>
                 </li>
               ))}
-              {!v.changes.length && <li className="pt-6 text-center text-slate-400">None yet. Tracking began 1 Dec 2026.</li>}
             </ul>
-          </div>
+          </div>}
         </div>
       </section>
 
@@ -267,17 +266,24 @@ function Columns({ data }: { data: { key: string; label: string; n: number }[] }
 
 function DayBars({ days }: { days: { d: string; all: number; fit: number }[] }) {
   const max = Math.max(1, ...days.map((x) => x.all));
+  const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
   return (
-    <div className="mt-4 flex flex-1 flex-col">
-      <div className="flex min-h-[110px] flex-1 items-end gap-1" role="img" aria-label="New U.S. registrations per day, last 14 days">
-        {days.map((x) => (
-          <div key={x.d} title={`${dayLabel(x.d)}: ${x.all} new, ${x.fit} fit`} className="flex h-full flex-1 flex-col justify-end gap-px">
-            {x.all - x.fit > 0 && <div className="rounded-t-sm bg-slate-300" style={{ height: `${((x.all - x.fit) / max) * 100}%` }} />}
-            {x.fit > 0 && <div className={`bg-teal-600 ${x.all - x.fit ? '' : 'rounded-t-sm'}`} style={{ height: `${(x.fit / max) * 100}%` }} />}
-          </div>
-        ))}
+    <div className="mt-4 flex flex-1 flex-col" role="img" aria-label="New U.S. registrations per day, last 14 days">
+      <div className="flex min-h-[120px] flex-1 gap-1">
+        {days.map((x) => {
+          const weekend = dow(x.d) === 0 || dow(x.d) === 6;
+          return (
+            <div key={x.d} title={`${dayLabel(x.d)}: ${x.all} new, ${x.fit} fit`} className={`flex flex-1 flex-col justify-end rounded-sm ${weekend ? 'bg-white/[0.04]' : ''}`}>
+              {x.all > 0 && <span className="mb-1 text-center font-mono text-[10px] tabular-nums text-slate-600">{x.all}</span>}
+              {x.all - x.fit > 0 && <div className="rounded-t-sm bg-slate-300" style={{ height: `${((x.all - x.fit) / max) * 80}%` }} />}
+              {x.fit > 0 && <div className={`bg-teal-600 ${x.all - x.fit ? '' : 'rounded-t-sm'}`} style={{ height: `${(x.fit / max) * 80}%` }} />}
+            </div>
+          );
+        })}
       </div>
-      <div className="mt-1.5 flex justify-between border-t border-slate-300 pt-1.5 font-mono text-[10px] text-slate-500"><span>{dayLabel(days[0].d).replace(/ \d{4}$/, '')}</span><span>{dayLabel(days[days.length - 1].d).replace(/ \d{4}$/, '')}</span></div>
+      <div className="mt-1.5 flex gap-1 border-t border-slate-300 pt-1.5">
+        {days.map((x) => <span key={x.d} className="flex-1 text-center font-mono text-[10px] text-slate-500">{Number(x.d.slice(8, 10))}</span>)}
+      </div>
     </div>
   );
 }
