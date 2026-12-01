@@ -156,7 +156,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
           <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Companies</h1>
           <p className="text-slate-500 text-sm mt-1">{companies.length} companies · {assets.length} assets</p>
         </div>
-        <div className="flex items-center gap-2">
+        {canEdit && <div className="flex items-center gap-2">
           <button
             onClick={() => setNewCompanyOpen(true)}
             className="flex h-10 items-center gap-2 rounded-lg bg-teal-800 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-900"
@@ -166,7 +166,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
           <button onClick={() => setAdding(true)} className="flex items-center gap-2 px-4 py-2.5 border border-slate-300 text-slate-700 bg-white rounded-lg font-medium hover:bg-slate-50">
             <Plus className="w-4 h-4" /> Add company
           </button>
-        </div>
+        </div>}
       </div>
 
       <div className="bg-white rounded-xl border border-slate-900/[0.08] p-4 space-y-3">
@@ -261,7 +261,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
                   {anyHold && <FlagBadge label="Clinical hold" />}
                 </div>
               </button>
-              {topAsset && (
+              {canEdit && topAsset && (
                 <button
                   onClick={(e) => { e.stopPropagation(); openScoring(topAsset); }}
                   className="mt-4 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 -ml-2 text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-teal-800"
@@ -367,12 +367,12 @@ function CompanyDetail({ company, assets, onBack, onOpenAsset, canEdit, onScoreA
                 </div>
                 <TierBadge tier={a.commercial_priority_tier} />
               </div>
-              <button
+              {canEdit && <button
                 onClick={() => onScoreAsset(a)}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-900/10 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <Gauge className="w-3.5 h-3.5" /> {a.last_reviewed_at ? 'Rescore' : 'Score'}
-              </button>
+              </button>}
             </div>
           ))}
         </div>

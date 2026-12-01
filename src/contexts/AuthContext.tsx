@@ -1,5 +1,6 @@
-import { createContext, useContext, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
 import type { CgtUser, UserRole } from '../types/database';
 
 interface AuthContextType {
@@ -7,43 +8,77 @@ interface AuthContextType {
   profile: CgtUser | null;
   role: UserRole;
   loading: boolean;
+  // True after the user follows a password-reset or invite link: the app asks
+  // them to choose a password before anything else.
+  needsPassword: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, name: string) => Promise<{ error: Error | null }>;
+  sendPasswordReset: (email: string) => Promise<{ error: Error | null }>;
+  setPassword: (password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const MOCK_USER_ID = '00000000-0000-0000-0000-000000000001';
-
-const mockUser = {
-  id: MOCK_USER_ID,
-  email: 'guest@local',
-  app_metadata: {},
-  user_metadata: { name: 'Guest' },
-  aud: 'authenticated',
-  created_at: new Date().toISOString(),
-} as unknown as User;
-
-const mockProfile: CgtUser = {
-  id: MOCK_USER_ID,
-  email: 'guest@local',
-  name: 'Guest',
-  role: 'admin',
-  created_at: new Date().toISOString(),
-} as CgtUser;
+// Invite and reset links arrive with type=invite or type=recovery in the URL hash.
+const arrivedFromLink = () => /type=(recovery|invite)/.test(window.location.hash);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<CgtUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [needsPassword, setNeedsPassword] = useState(arrivedFromLink);
+
+  const loadProfile = useCallback(async (u: User | null) => {
+    if (!u) { setProfile(null); return; }
+    const { data } = await supabase.from('cgt_users').select('*').eq('id', u.id).maybeSingle();
+    setProfile((data as CgtUser | null) ?? null);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      setUser(data.session?.user ?? null);
+      await loadProfile(data.session?.user ?? null);
+      if (active) setLoading(false);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setNeedsPassword(true);
+      setUser(session?.user ?? null);
+      // Profile loads outside the auth callback, as Supabase recommends.
+      setTimeout(() => { loadProfile(session?.user ?? null); }, 0);
+    });
+    return () => { active = false; sub.subscription.unsubscribe(); };
+  }, [loadProfile]);
+
   const value: AuthContextType = {
-    user: mockUser,
-    profile: mockProfile,
-    role: 'admin' as UserRole,
-    loading: false,
-    signIn: async () => ({ error: null }),
-    signUp: async () => ({ error: null }),
-    signOut: async () => {},
-    refreshProfile: async () => {},
+    user,
+    profile,
+    role: (profile?.role ?? 'viewer') as UserRole,
+    loading,
+    needsPassword,
+    signIn: async (email, password) => {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      return { error: error ? new Error(error.message === 'Invalid login credentials' ? 'Email or password is incorrect' : error.message) : null };
+    },
+    // Accounts are created by an admin; the app has no public sign-up.
+    signUp: async () => ({ error: new Error('Accounts are created by an administrator') }),
+    sendPasswordReset: async (email) => {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+      return { error: error ? new Error(error.message) : null };
+    },
+    setPassword: async (password) => {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (!error) {
+        setNeedsPassword(false);
+        window.history.replaceState({}, '', window.location.pathname + window.location.search);
+      }
+      return { error: error ? new Error(error.message) : null };
+    },
+    signOut: async () => { await supabase.auth.signOut(); setProfile(null); },
+    refreshProfile: async () => { await loadProfile(user); },
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

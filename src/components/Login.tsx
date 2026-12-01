@@ -1,106 +1,119 @@
 import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { Dna, Loader2 } from 'lucide-react';
+
+type Mode = 'signin' | 'reset' | 'sent';
+
+const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-1 focus:ring-teal-700';
+const primary = 'flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-teal-800 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-900 disabled:opacity-50';
+
+function Shell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-8 text-center text-[17px] font-medium tracking-[-0.01em] text-slate-900">
+          <span className="text-teal-800">CGT</span> Intelligence
+        </div>
+        <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-8">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-slate-900">{title}</h1>
+          <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+          <div className="mt-6">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function Login() {
-  const { signIn, signUp } = useAuth();
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const { signIn, sendPasswordReset } = useAuth();
+  const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    const result = mode === 'signin'
-      ? await signIn(email, password)
-      : await signUp(email, password, name);
+    const result = mode === 'signin' ? await signIn(email, password) : await sendPasswordReset(email);
+    setLoading(false);
+    if (result.error) setError(result.error.message);
+    else if (mode === 'reset') setMode('sent');
+  }
+
+  if (mode === 'sent') {
+    return (
+      <Shell title="Check your email" subtitle={`If ${email} has an account, a link to set a new password is on its way`}>
+        <button onClick={() => { setMode('signin'); setPassword(''); }} className="text-sm text-teal-800 hover:text-teal-900">Back to sign in</button>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell title={mode === 'signin' ? 'Sign in' : 'Reset password'} subtitle={mode === 'signin' ? 'Commercial readiness of cell and gene therapy programs' : 'We will email you a link to choose a new password'}>
+      <form onSubmit={submit} className="space-y-4">
+        <label className="block">
+          <span className="mb-1.5 block text-sm text-slate-700">Email</span>
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className={input} />
+        </label>
+        {mode === 'signin' && (
+          <label className="block">
+            <span className="mb-1.5 flex items-baseline justify-between text-sm text-slate-700">
+              Password
+              <button type="button" onClick={() => { setMode('reset'); setError(null); }} className="text-xs text-slate-500 hover:text-teal-800">Forgot password</button>
+            </span>
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className={input} />
+          </label>
+        )}
+        {error && <p role="alert" className="rounded-lg border border-red-700/20 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+        <button type="submit" disabled={loading} className={primary}>
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          {mode === 'signin' ? 'Sign in' : 'Send reset link'}
+        </button>
+        {mode === 'reset' && <button type="button" onClick={() => { setMode('signin'); setError(null); }} className="w-full text-center text-sm text-slate-500 hover:text-teal-800">Back to sign in</button>}
+      </form>
+      {mode === 'signin' && <p className="mt-6 text-center text-xs text-slate-500">Accounts are created by an administrator</p>}
+    </Shell>
+  );
+}
+
+// Shown after following an invite or password-reset link.
+export function SetPassword() {
+  const { setPassword, user } = useAuth();
+  const [pw, setPw] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (pw.length < 10) { setError('Use at least 10 characters'); return; }
+    if (pw !== confirm) { setError('The two passwords do not match'); return; }
+    setError(null);
+    setLoading(true);
+    const result = await setPassword(pw);
     setLoading(false);
     if (result.error) setError(result.error.message);
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        <div className="flex items-center gap-3 justify-center mb-8">
-          <div className="w-12 h-12 rounded-xl bg-teal-600 flex items-center justify-center">
-            <Dna className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <div className="text-lg font-medium text-slate-900">CGT Intelligence</div>
-            <div className="text-xs text-slate-500">Commercial tracker</div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-900/[0.08] p-8">
-          <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900 mb-2">
-            {mode === 'signin' ? 'Sign in' : 'Create account'}
-          </h1>
-          <p className="text-slate-500 text-sm mb-6">
-            {mode === 'signin' ? 'Access the CGT Commercial Intelligence Tracker.' : 'First user becomes admin automatically.'}
-          </p>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'signup' && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Name</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                />
-              </div>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                className="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-              />
-            </div>
-            {error && (
-              <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</div>
-            )}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-800 text-white font-medium rounded-lg hover:bg-teal-900 transition-colors disabled:opacity-50"
-            >
-              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {mode === 'signin' ? 'Sign in' : 'Create account'}
-            </button>
-          </form>
-
-          <div className="mt-6 text-center text-sm text-slate-500">
-            {mode === 'signin' ? "Need an account?" : 'Already have an account?'}{' '}
-            <button
-              onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); }}
-              className="text-teal-800 font-medium hover:text-teal-700"
-            >
-              {mode === 'signin' ? 'Sign up' : 'Sign in'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Shell title="Choose a password" subtitle={user?.email ? `For ${user.email}` : 'For your CGT Intelligence account'}>
+      <form onSubmit={submit} className="space-y-4">
+        <label className="block">
+          <span className="mb-1.5 block text-sm text-slate-700">New password</span>
+          <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required className={input} />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm text-slate-700">Confirm password</span>
+          <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required className={input} />
+        </label>
+        {error && <p role="alert" className="rounded-lg border border-red-700/20 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+        <button type="submit" disabled={loading} className={primary}>
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          Save password
+        </button>
+      </form>
+    </Shell>
   );
 }
