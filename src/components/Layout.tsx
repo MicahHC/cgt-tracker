@@ -1,20 +1,23 @@
 import { ReactNode } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Package, Building2, CalendarClock, LogOut, Newspaper, Radar, FlaskConical, Activity } from 'lucide-react';
+import { Package, Building2, CalendarClock, LogOut, Newspaper, Radar, FlaskConical, Activity, Zap, TrendingUp, Globe2 } from 'lucide-react';
 
 export type PageKey =
-  | 'landscape' | 'weeklybrief' | 'trials' | 'marketintelligence' | 'companies' | 'assets' | 'catalysts' | 'admin';
+  | 'landscape' | 'weeklybrief' | 'signals' | 'trends' | 'trials' | 'marketintelligence' | 'companies' | 'assets' | 'catalysts' | 'ous' | 'admin';
 
 // Every page is built on clinical trial data. Admin (user management) is
 // reachable by ?view=admin but kept out of the navigation.
 const NAV: { key: PageKey; label: string; icon: typeof Newspaper }[] = [
   { key: 'landscape', label: 'Trial landscape', icon: Activity },
   { key: 'weeklybrief', label: 'Weekly brief', icon: Newspaper },
+  { key: 'signals', label: 'Signals', icon: Zap },
+  { key: 'trends', label: 'Trends', icon: TrendingUp },
   { key: 'trials', label: 'Trials', icon: FlaskConical },
   { key: 'marketintelligence', label: 'Market intelligence', icon: Radar },
   { key: 'companies', label: 'Companies', icon: Building2 },
   { key: 'assets', label: 'Assets', icon: Package },
   { key: 'catalysts', label: 'Upcoming catalysts', icon: CalendarClock },
+  { key: 'ous', label: 'Outside the U.S.', icon: Globe2 },
 ];
 
 interface LayoutProps {

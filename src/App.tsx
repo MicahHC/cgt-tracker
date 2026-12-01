@@ -10,12 +10,15 @@ import { AdminPage } from './components/AdminPage';
 import { MarketDemandPage } from './components/MarketDemandPage';
 import { TrialsPage } from './components/TrialsPage';
 import { LandscapePage } from './components/LandscapePage';
+import { SignalsPage } from './components/SignalsPage';
+import { TrendsPage } from './components/TrendsPage';
+import { OusPage } from './components/OusPage';
 import { Login, SetPassword } from './components/Login';
 import { useAuth } from './contexts/AuthContext';
 
 function initialPage(): PageKey {
   const requested = new URLSearchParams(window.location.search).get('view');
-  const pages: PageKey[] = ['landscape', 'weeklybrief', 'trials', 'marketintelligence', 'companies', 'assets', 'catalysts', 'admin'];
+  const pages: PageKey[] = ['landscape', 'weeklybrief', 'signals', 'trends', 'trials', 'marketintelligence', 'companies', 'assets', 'catalysts', 'ous', 'admin'];
   if (pages.includes(requested as PageKey)) return requested as PageKey;
   return 'landscape';
 }
@@ -84,7 +87,10 @@ function Workspace() {
     }
     switch (page) {
       case 'landscape': return <LandscapePage />;
-      case 'weeklybrief': return <WeeklyBriefPage />;
+      case 'weeklybrief': return <WeeklyBriefPage onNavigate={navigate} />;
+      case 'signals': return <SignalsPage />;
+      case 'trends': return <TrendsPage />;
+      case 'ous': return <OusPage />;
       case 'trials': return <TrialsPage />;
       case 'marketintelligence': return <MarketDemandPage />;
       case 'companies': return <Companies onOpenAsset={openAsset} canEdit={canEdit} />;

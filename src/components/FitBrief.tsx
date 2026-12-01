@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import type { PageKey } from './Layout';
 
 // Weekly fit brief: every interventional study first posted on
 // ClinicalTrials.gov in the week, placed against the nine PFM modality records
@@ -14,8 +15,10 @@ type Trial = {
   modality: string; modality_detail: string | null; therapeutic_area_group: string | null; oncology_type: string | null; rare_disease: boolean;
   disposition: 'lead' | 'caution' | 'aside'; reason: string | null; grade: string | null; rule: string | null; checks: string[]; source_url: string | null;
 };
-type Run = { week_start: string; week_end: string; pulled_at: string; registrations_total: number; in_scope: number };
-type Brief = { run: Run | null; weeks: string[]; trials: Trial[]; history: { week_start: string; modality: string; n: number; leads: number }[] };
+type Run = { week_start: string; week_end: string; pulled_at: string; registrations_total: number; in_scope: number; complete: boolean; through_date: string | null };
+type Week = { week_start: string; complete: boolean; through: string };
+type Extras = { status_changes: number; announced: number; ous_registrations: number };
+type Brief = { run: Run | null; weeks: Week[]; trials: Trial[]; history: { week_start: string; modality: string; n: number; leads: number }[]; week_extras: Extras | null };
 
 const GOLD = '#a27c08';
 const MODS: [string, string][] = [
@@ -52,7 +55,7 @@ const url = (t: Trial) => t.source_url ?? `https://clinicaltrials.gov/study/${t.
 const card = 'mt-4 rounded-2xl border border-slate-900/[0.08] bg-white p-5 sm:p-6';
 const corner = 'inline-block h-2 w-2 shrink-0 [clip-path:polygon(0_0,100%_0,0_100%)]';
 
-export function FitBrief() {
+export function FitBrief({ onNavigate }: { onNavigate?: (p: PageKey) => void }) {
   const [week, setWeek] = useState<string | null>(null);
   const [data, setData] = useState<Brief | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,10 +68,10 @@ export function FitBrief() {
   if (error) return <p className="text-sm text-red-800">The fit brief could not load: {error}</p>;
   if (!data) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading the fit brief</div>;
   if (!data.run) return <p className="rounded-2xl border border-slate-900/[0.08] bg-white p-6 text-sm text-slate-600">No fit brief has been captured yet. The first issue appears after the Monday capture runs.</p>;
-  return <Issue data={data} onWeek={setWeek} />;
+  return <Issue data={data} onWeek={setWeek} onNavigate={onNavigate} />;
 }
 
-function Issue({ data, onWeek }: { data: Brief; onWeek: (w: string) => void }) {
+function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) => void; onNavigate?: (p: PageKey) => void }) {
   const { run, trials } = data as Brief & { run: Run };
   const leads = trials.filter((t) => t.disposition === 'lead');
   const caution = trials.filter((t) => t.disposition === 'caution');
@@ -84,19 +87,19 @@ function Issue({ data, onWeek }: { data: Brief; onWeek: (w: string) => void }) {
       <header className="grid gap-8">
         <div>
           <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-slate-500">
-            <span>Week of {day(run.week_start)} to {day(run.week_end)} · ClinicalTrials.gov pulled {day(run.pulled_at)}</span>
+            <span>U.S. only · week of {day(run.week_start)} to {day(run.week_end)}{run.complete ? '' : `, in progress through ${day(run.through_date ?? run.week_end)}`} · ClinicalTrials.gov pulled {day(run.pulled_at)}</span>
             {data.weeks.length > 1 && (
               <select aria-label="Choose a week" value={run.week_start} onChange={(e) => onWeek(e.target.value)} className="rounded-md border border-slate-900/10 bg-white px-2 py-1 text-xs text-slate-700">
-                {data.weeks.map((w) => <option key={w} value={w}>Week of {day(w)}</option>)}
+                {data.weeks.map((w) => <option key={w.week_start} value={w.week_start}>Week of {day(w.week_start)}{w.complete ? '' : ' (in progress)'}</option>)}
               </select>
             )}
           </div>
           <h2 className="mt-3 max-w-[26ch] text-3xl font-medium leading-tight tracking-[-0.02em] text-slate-900">
-            <span style={{ color: GOLD }}>{leads.length} of {trials.length}</span> new registrations in the nine modalities fit Precision's profile this week
+            <span style={{ color: GOLD }}>{leads.length} of {trials.length}</span> new U.S. registrations in the nine modalities fit Precision's profile {run.complete ? 'this week' : 'so far this week'}
           </h2>
           <p className="mt-3 max-w-[66ch] text-[15px] leading-6 text-slate-600">
             {p3} of the {leads.length} are Phase 3. {caution.length} more match on modality but carry a caution signal, and {aside.length} were set aside{topAside ? `, mostly ${topAside}` : ''}.
-            {' '}{n0(run.registrations_total)} interventional trials were first posted in the week; {n0(run.registrations_total - run.in_scope)} fall outside the nine modalities.
+            {' '}{n0(run.registrations_total)} interventional trials with a U.S. site were first posted in the week; {n0(run.registrations_total - run.in_scope)} fall outside the nine modalities.
           </p>
         </div>
         <div className="grid grid-cols-2 border-t border-slate-900/[0.08] sm:grid-cols-4">
@@ -106,6 +109,8 @@ function Issue({ data, onWeek }: { data: Brief; onWeek: (w: string) => void }) {
           <Fig l="Planned patients" v={n0(pts)} d={`in the ${leads.length} that fit`} />
         </div>
       </header>
+
+      {data.week_extras && <AlsoThisWeek x={data.week_extras} onNavigate={onNavigate} />}
 
       <Section title="Every registration, sorted by modality" sub="One square per trial first posted in the week, placed against the nine modality records. Hover or tab to a square for the trial; select it to open the registry entry.">
         <Matrix trials={trials} history={data.history} week={run.week_start} />
@@ -185,7 +190,7 @@ function Issue({ data, onWeek }: { data: Brief; onWeek: (w: string) => void }) {
       <section className="mt-12 border-t border-slate-900/[0.08] pt-5 text-xs leading-5 text-slate-500">
         <p className="font-mono text-slate-600">Notes and sources</p>
         <ul className="mt-2 max-w-[110ch] list-disc space-y-1 pl-4">
-          <li>Trial data: ClinicalTrials.gov API, every interventional study with a first-posted date from {day(run.week_start)} to {day(run.week_end)}, pulled {day(run.pulled_at)}. {n0(run.registrations_total)} studies were returned and all were read, so this is a complete census of the week, not a keyword sample. Captured automatically every Monday.</li>
+          <li>Trial data: ClinicalTrials.gov API, every interventional study first posted from {day(run.week_start)} to {day(run.week_end)} with at least one U.S. site, or FDA-regulated with no sites listed yet; pulled {day(run.pulled_at)}. {n0(run.registrations_total)} U.S. studies were read, so this is a complete census of the week, not a keyword sample. Refreshed every morning and closed out on Monday. Registrations with no U.S. site are on the Outside the U.S. tab.</li>
           <li>Modality is assigned by the same classifier as the Trials page: intervention type and MeSH terms first, drug names and descriptions second. Studies outside the nine modalities are counted but not listed.</li>
           <li>Fit and caution signals: "Precision for Medicine: Target Therapeutic Areas and Modalities", compiled from the Precision for Medicine Knowledge Lake (Processed by V2). That document states the records show focus and fit signals and are not a formally approved targeting list. Figures quoted from it (137 cell therapy projects, 68% rare) are internal.</li>
           <li>The screen is rule-based, not hand-reviewed. Non-industry and investigator-initiated sponsors are set aside across all modalities; the document names that caution for large molecules specifically, so this is a stricter filter than the source. Trials with half or more of their listed sites in APAC, Eastern Europe or LATAM are held for caution.</li>
@@ -287,5 +292,27 @@ function Angles({ leads }: { leads: Trial[] }) {
         );
       })}
     </>
+  );
+}
+
+function AlsoThisWeek({ x, onNavigate }: { x: Extras; onNavigate?: (p: PageKey) => void }) {
+  const items: [string, number, string, PageKey][] = [
+    ['Status changes on U.S. studies', x.status_changes, 'Recruitment opened or closed, completion dates moved, U.S. sites added', 'signals'],
+    ['Announced, not yet registered', x.announced, 'U.S. IND clearances, first dosings and trial starts from releases and filings', 'signals'],
+    ['Outside the U.S.', x.ous_registrations, 'New registrations in the nine modalities with no U.S. site, kept separate', 'ous'],
+  ];
+  return (
+    <section className="mt-12">
+      <h3 className="text-lg font-medium text-slate-900">Also this week</h3>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        {items.map(([label, n, sub, page]) => (
+          <button key={label} onClick={() => onNavigate?.(page)} className="rounded-2xl border border-slate-900/[0.08] bg-white p-5 text-left hover:border-slate-900/20">
+            <div className="text-[13px] text-slate-600">{label}</div>
+            <div className="my-2 text-[28px] font-medium leading-none tabular-nums text-slate-900">{n0(n)}</div>
+            <div className="text-xs leading-5 text-slate-500">{sub}</div>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

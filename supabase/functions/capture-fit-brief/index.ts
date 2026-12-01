@@ -11,9 +11,16 @@
  * so a reviewer can disagree with it. It is a first screen, not a
  * qualification.
  *
+ * Every study is tagged U.S. (at least one U.S. site, or no sites yet and
+ * FDA-regulated) or OUS. U.S. pages read U.S. rows only.
+ *
  * POST {}                                   the week that ended last Sunday (Eastern)
  * POST { week_start: "YYYY-MM-DD" }         that Monday's week
- * POST { week_start?: ..., weeks: n }       n weeks ending with that week (max 12)
+ * POST { week_start?: ..., weeks: n }       n weeks ending with that week (max 16)
+ * POST { mode: "daily" }                    the current week through yesterday
+ * POST { mode: "changes", date? }           status, completion-date and U.S. site
+ *                                           changes on studies with a U.S. site
+ *                                           updated that day (default yesterday)
  */
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -25,7 +32,7 @@ const FIELDS = [
   "protocolSection.sponsorCollaboratorsModule.leadSponsor", "protocolSection.sponsorCollaboratorsModule.responsibleParty",
   "protocolSection.designModule.phases", "protocolSection.designModule.enrollmentInfo", "protocolSection.designModule.designInfo",
   "protocolSection.conditionsModule", "protocolSection.armsInterventionsModule.interventions",
-  "protocolSection.contactsLocationsModule.locations.country",
+  "protocolSection.contactsLocationsModule.locations.country", "protocolSection.oversightModule.isFdaRegulatedDrug",
   "derivedSection.conditionBrowseModule.meshes", "derivedSection.conditionBrowseModule.ancestors",
   "derivedSection.interventionBrowseModule.meshes", "derivedSection.interventionBrowseModule.ancestors",
 ].join(",");
@@ -137,13 +144,17 @@ function screen(study: any, c: ReturnType<typeof classifyStudy>, countries: stri
 }
 
 async function fetchWeek(from: string, to: string) {
+  return fetchStudies(`AREA[StudyFirstPostDate]RANGE[${from},${to}] AND AREA[StudyType]INTERVENTIONAL`, FIELDS, `${from} to ${to}`);
+}
+
+async function fetchStudies(filter: string, fields: string, label: string) {
   const studies: any[] = [];
   let token: string | null = null;
   do {
     const url = new URL("https://clinicaltrials.gov/api/v2/studies");
-    url.searchParams.set("filter.advanced", `AREA[StudyFirstPostDate]RANGE[${from},${to}] AND AREA[StudyType]INTERVENTIONAL`);
+    url.searchParams.set("filter.advanced", filter);
     url.searchParams.set("pageSize", "1000");
-    url.searchParams.set("fields", FIELDS);
+    url.searchParams.set("fields", fields);
     if (token) url.searchParams.set("pageToken", token);
     let body: any = null, last = "";
     for (let attempt = 1; attempt <= 3 && !body; attempt++) {
@@ -151,7 +162,7 @@ async function fetchWeek(from: string, to: string) {
       if (r?.ok) body = await r.json();
       else { last = r ? `HTTP ${r.status}` : last; await new Promise((res) => setTimeout(res, 1000 * attempt)); }
     }
-    if (!body) throw new Error(`ClinicalTrials.gov ${from} to ${to}: ${last}`);
+    if (!body) throw new Error(`ClinicalTrials.gov ${label}: ${last}`);
     studies.push(...(body.studies ?? []));
     token = body.nextPageToken ?? null;
   } while (token);
@@ -159,6 +170,23 @@ async function fetchWeek(from: string, to: string) {
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
+function etYesterday(): string {
+  const et = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
+  return iso(new Date(Date.UTC(et.getFullYear(), et.getMonth(), et.getDate() - 1)));
+}
+function mondayOf(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  return iso(new Date(d.getTime() - (((d.getUTCDay() || 7) - 1) * 86400000)));
+}
+// U.S. = at least one U.S. site, or no sites listed yet and FDA-regulated.
+function regionOf2(study: any): { region: "US" | "OUS"; us: number } {
+  const p = study.protocolSection ?? {};
+  const countries: string[] = (p.contactsLocationsModule?.locations ?? []).map((l: any) => l.country).filter(Boolean);
+  const us = countries.filter((c) => c === "United States").length;
+  if (us > 0) return { region: "US", us };
+  if (!countries.length && p.oversightModule?.isFdaRegulatedDrug === true) return { region: "US", us: 0 };
+  return { region: "OUS", us: 0 };
+}
 function lastFullWeekStart(): string {
   // Today in Eastern time, then back to the Monday before last Sunday.
   const et = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
@@ -167,12 +195,16 @@ function lastFullWeekStart(): string {
   return iso(monday);
 }
 
-async function captureWeek(supabase: any, weekStart: string) {
+async function captureWeek(supabase: any, weekStart: string, through?: string) {
   const start = new Date(`${weekStart}T00:00:00Z`);
   const weekEnd = iso(new Date(start.getTime() + 6 * 86400000));
-  const studies = await fetchWeek(weekStart, weekEnd);
+  const until = through && through < weekEnd ? through : weekEnd;
+  const studies = await fetchWeek(weekStart, until);
   const rows: any[] = [];
+  let usTotal = 0;
   for (const s of studies) {
+    const reg = regionOf2(s);
+    if (reg.region === "US") usTotal++;
     const c = classifyStudy(s);
     if (!(PFM_MODALITIES as readonly string[]).includes(c.modality)) continue;
     const p = s.protocolSection ?? {};
@@ -188,12 +220,14 @@ async function captureWeek(supabase: any, weekStart: string) {
       conditions: p.conditionsModule?.conditions ?? [], interventions: (p.armsInterventionsModule?.interventions ?? []).map((i: any) => i.name).filter(Boolean),
       modality: c.modality, modality_detail: c.modality_detail, therapeutic_area_group: c.therapeutic_area_group,
       oncology_type: c.oncology_type, rare_disease: c.rare_disease, classification_basis: c.classification_basis,
-      source_url: `https://clinicaltrials.gov/study/${nct}`, ...sc,
+      source_url: `https://clinicaltrials.gov/study/${nct}`, region: reg.region, us_site_count: reg.us, ...sc,
     });
   }
   const { error: runErr } = await supabase.from("cgt_fit_brief_runs").upsert({
     week_start: weekStart, week_end: weekEnd, pulled_at: new Date().toISOString(),
     registrations_total: studies.length, in_scope: rows.length, status: "succeeded", error: null,
+    us_registrations: usTotal, us_in_scope: rows.filter((r) => r.region === "US").length,
+    ous_registrations: studies.length - usTotal, ous_in_scope: rows.filter((r) => r.region === "OUS").length, through_date: until,
   });
   if (runErr) throw runErr;
   await supabase.from("cgt_fit_brief_trials").delete().eq("week_start", weekStart);
@@ -201,17 +235,28 @@ async function captureWeek(supabase: any, weekStart: string) {
     const { error } = await supabase.from("cgt_fit_brief_trials").insert(rows.slice(i, i + 500));
     if (error) throw error;
   }
-  const count = (d: string) => rows.filter((r) => r.disposition === d).length;
-  return { week_start: weekStart, week_end: weekEnd, registrations: studies.length, in_scope: rows.length, leads: count("lead"), caution: count("caution"), aside: count("aside") };
+  const us = rows.filter((r) => r.region === "US");
+  const count = (d: string) => us.filter((r) => r.disposition === d).length;
+  return { week_start: weekStart, through: until, registrations: studies.length, us_registrations: usTotal, us_in_scope: us.length, ous_in_scope: rows.length - us.length, leads: count("lead"), caution: count("caution"), aside: count("aside") };
 }
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
+  if (body.mode === "daily") {
+    const y = etYesterday();
+    try { return json({ results: [await captureWeek(supabase, mondayOf(y), y)] }); }
+    catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
+  }
+  if (body.mode === "changes") {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "") ? body.date : etYesterday();
+    try { return json(await captureChanges(supabase, day)); }
+    catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
+  }
   const last = /^\d{4}-\d{2}-\d{2}$/.test(body.week_start ?? "") ? body.week_start : lastFullWeekStart();
   if (new Date(`${last}T00:00:00Z`).getUTCDay() !== 1) return json({ error: "week_start must be a Monday" }, 400);
-  const weeks = Math.max(1, Math.min(12, Number(body.weeks) || 1));
+  const weeks = Math.max(1, Math.min(16, Number(body.weeks) || 1));
   const results = [];
   for (let i = weeks - 1; i >= 0; i--) {
     const ws = iso(new Date(new Date(`${last}T00:00:00Z`).getTime() - i * 7 * 86400000));
@@ -224,6 +269,60 @@ Deno.serve(async (req) => {
   }
   return json({ results });
 });
+
+// Studies with a U.S. site updated on one day: compare status, primary
+// completion date and U.S. site count with what was last seen. The first
+// sighting of a study only records it.
+const CHANGE_FIELDS = [
+  "protocolSection.identificationModule.nctId", "protocolSection.identificationModule.briefTitle",
+  "protocolSection.statusModule.overallStatus", "protocolSection.statusModule.primaryCompletionDateStruct",
+  "protocolSection.statusModule.lastUpdatePostDateStruct", "protocolSection.sponsorCollaboratorsModule.leadSponsor",
+  "protocolSection.designModule.phases", "protocolSection.conditionsModule", "protocolSection.armsInterventionsModule.interventions",
+  "protocolSection.contactsLocationsModule.locations.country",
+  "derivedSection.interventionBrowseModule.meshes", "derivedSection.interventionBrowseModule.ancestors",
+  "derivedSection.conditionBrowseModule.meshes", "derivedSection.conditionBrowseModule.ancestors",
+].join(",");
+const fullDate = (v: string | undefined | null) => !v ? null : /^\d{4}-\d{2}$/.test(v) ? `${v}-01` : v;
+
+async function captureChanges(supabase: any, day: string) {
+  const studies = await fetchStudies(`AREA[LastUpdatePostDate]RANGE[${day},${day}] AND AREA[StudyType]INTERVENTIONAL AND AREA[LocationCountry]"United States"`, CHANGE_FIELDS, `updates ${day}`);
+  const inScope = studies.map((s) => ({ s, c: classifyStudy(s) })).filter(({ c }) => (PFM_MODALITIES as readonly string[]).includes(c.modality));
+  const ids = inScope.map(({ s }) => s.protocolSection.identificationModule.nctId);
+  const watch = new Map<string, any>();
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data, error } = await supabase.from("cgt_registry_watch").select("*").in("nct_id", ids.slice(i, i + 300));
+    if (error) throw error;
+    for (const w of data ?? []) watch.set(w.nct_id, w);
+  }
+  const changes: any[] = [], seen: any[] = [];
+  for (const { s, c } of inScope) {
+    const p = s.protocolSection;
+    const nct = p.identificationModule.nctId;
+    const status = p.statusModule?.overallStatus ?? null;
+    const pcd = fullDate(p.statusModule?.primaryCompletionDateStruct?.date);
+    const us = (p.contactsLocationsModule?.locations ?? []).filter((l: any) => l.country === "United States").length;
+    const base = { detected_on: day, nct_id: nct, study_title: p.identificationModule?.briefTitle ?? "", sponsor_name: p.sponsorCollaboratorsModule?.leadSponsor?.name ?? "",
+      sponsor_class: c.sponsor_class, modality: c.modality, phase: (p.designModule?.phases ?? []).join(", "), source_url: `https://clinicaltrials.gov/study/${nct}` };
+    const w = watch.get(nct);
+    if (w) {
+      if (w.overall_status && status && w.overall_status !== status) changes.push({ ...base, change_type: "status", old_value: w.overall_status, new_value: status });
+      if (w.primary_completion_date && pcd && Math.abs(new Date(pcd).getTime() - new Date(w.primary_completion_date).getTime()) >= 30 * 86400000) {
+        changes.push({ ...base, change_type: "completion_date", old_value: w.primary_completion_date, new_value: pcd });
+      }
+      if (w.us_site_count !== null && w.us_site_count !== undefined && us > w.us_site_count) changes.push({ ...base, change_type: "us_sites", old_value: String(w.us_site_count), new_value: String(us) });
+    }
+    seen.push({ nct_id: nct, overall_status: status, primary_completion_date: pcd, us_site_count: us, last_update_posted: day, seen_at: new Date().toISOString() });
+  }
+  for (let i = 0; i < changes.length; i += 500) {
+    const { error } = await supabase.from("cgt_registry_changes").upsert(changes.slice(i, i + 500), { onConflict: "nct_id,detected_on,change_type", ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  for (let i = 0; i < seen.length; i += 500) {
+    const { error } = await supabase.from("cgt_registry_watch").upsert(seen.slice(i, i + 500));
+    if (error) throw error;
+  }
+  return { date: day, updated_with_us_site: studies.length, in_scope: inScope.length, already_watched: inScope.filter(({ s }) => watch.has(s.protocolSection.identificationModule.nctId)).length, changes: changes.length };
+}
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
