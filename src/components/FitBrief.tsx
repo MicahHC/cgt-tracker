@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { PageKey } from './Layout';
+import { AreaTrend, Donut, Ranked, Scorecard } from './charts/Viz';
 
 // Weekly fit brief: every interventional study first posted on
 // ClinicalTrials.gov in the week, placed against the nine PFM modality records
@@ -44,10 +45,6 @@ const CAPABILITY: Record<string, string> = {
   'Small molecule targeted therapy': 'The small molecule record names solid tumor and biomarker-specific oncology as perfect fits.',
   'Biosimilar': 'The biosimilar record names PK/immunogenicity protocols and large-molecule comparability studies as perfect fits.',
   'Peptide & oligonucleotide': 'The peptide and oligonucleotide record calls out anti-PEG immunogenicity as a technically demanding area.',
-};
-const ASIDE: Record<string, string> = {
-  acad: 'Academic, hospital, government or other non-industry sponsor', inv: 'Investigator-initiated',
-  diag: 'Diagnostic or screening study, not a therapy', nondrug: 'Supportive care, unphased or descriptive study',
 };
 const WORD = { lead: 'Fits the profile', caution: 'Held for caution', aside: 'Set aside' };
 const RANK = { lead: 0, caution: 1, aside: 2 };
@@ -105,6 +102,7 @@ function Issue({ data, trends, weekly, onWeek, onNavigate }: { data: Brief; tren
     <div>
       <Summary data={data} run={run} leads={leads} caution={caution} aside={aside} p3={p3} pts={pts} trends={trends} readouts30={weekly.readouts.length} onWeek={onWeek} onNavigate={onNavigate} />
       <ThisWeek run={run} trends={trends} weekly={weekly} />
+      <TrendAndMix data={data} run={run} leads={leads} aside={aside} asideReasons={asideReasons} />
 
       <Section title="By modality" sub="Every U.S. registration in the nine modalities this week">
         <Matrix trials={trials} history={data.history} week={run.week_start} />
@@ -143,7 +141,7 @@ function Issue({ data, trends, weekly, onWeek, onNavigate }: { data: Brief; tren
         </div>
       </Section>
 
-      <div className="grid gap-x-6 lg:grid-cols-2">
+      <div>
         <Section title={`${caution.length} held for caution`} sub="Modality fits, but a caution signal applies">
           <div className={`${card} overflow-x-auto`}>
             {caution.length ? (
@@ -158,16 +156,6 @@ function Issue({ data, trends, weekly, onWeek, onNavigate }: { data: Brief; tren
               </table>
             ) : <p className="text-sm text-slate-500">None this week.</p>}
           </div>
-        </Section>
-        <Section title={`${aside.length} set aside`} sub="By reason">
-          <ul className={card}>
-            {asideReasons.map(([k, v]) => (
-              <li key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 border-t border-slate-900/[0.05] py-3 text-sm text-slate-600 first:border-0 first:pt-0">
-                <span>{ASIDE[k] ?? k}</span><span className="font-mono text-slate-900">{v}</span>
-                <span className="col-span-2 h-1 rounded bg-slate-100"><i className="block h-full rounded bg-slate-400" style={{ width: `${(v / asideReasons[0][1]) * 100}%` }} /></span>
-              </li>))}
-            {!asideReasons.length && <li className="text-sm text-slate-500">None this week.</li>}
-          </ul>
         </Section>
       </div>
 
@@ -320,10 +308,13 @@ function Summary({ data, run, leads, caution, aside, p3, pts, trends, readouts30
     readouts30 ? `${readouts30} industry Phase 2 and 3 readouts are due in the next 30 days.` : null,
     trend ? `Trend to watch: ${trend.statement.replace(/\.$/, '')}.` : null,
   ].filter(Boolean) as string[];
-  const kpis: [string, string, boolean?][] = [
-    ['First posted, U.S.', n0(run.registrations_total)], ['In the nine modalities', n0(run.in_scope)], ['Fit the profile', n0(leads.length), true],
-    ['Phase 3', n0(p3)], ['Planned patients', n0(pts)],
-  ];
+  // Weekly series for the scorecards, oldest first, ending with this week.
+  const weeksUpTo = [...new Set(data.history.map((h) => h.week_start))].filter((w) => w <= run.week_start).sort().slice(-12);
+  const series = (f: (h: Brief['history'][number]) => number) => weeksUpTo.map((w) => data.history.filter((h) => h.week_start === w).reduce((a, h) => a + f(h), 0));
+  const scopeSeries = series((h) => h.n), fitSeries = series((h) => h.leads);
+  const rateSeries = scopeSeries.map((n, k) => (n ? fitSeries[k] / n : 0));
+  const avgRate = avgScope && avgLeads ? avgLeads / avgScope : null, rate = run.in_scope ? leads.length / run.in_scope : 0;
+  const rel = (now: number, prior: number | null) => (prior ? (now - prior) / prior : null);
 
   return (
     <header>
@@ -337,8 +328,16 @@ function Summary({ data, run, leads, caution, aside, p3, pts, trends, readouts30
       </div>
       <h1 className="mt-3 max-w-5xl text-[32px] font-medium leading-tight tracking-[-0.02em] text-slate-900">{headline}</h1>
 
-      <div className="mt-6 grid overflow-hidden rounded-2xl border border-slate-900/[0.08] bg-white lg:grid-cols-[minmax(0,1fr)_280px]">
-        <div className="p-6">
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <Scorecard label="In the nine modalities" value={n0(run.in_scope)} delta={rel(run.in_scope, avgScope)} vs="vs 4-week average" spark={scopeSeries} />
+        <Scorecard label="Fit the profile" value={n0(leads.length)} delta={rel(leads.length, avgLeads)} vs="vs 4-week average" spark={fitSeries} hero />
+        <Scorecard label="Fit rate" value={`${Math.round(rate * 100)}%`} delta={avgRate !== null ? rel(rate, avgRate) : null} vs="vs 4-week average" spark={rateSeries} />
+        <Scorecard label="Phase 3 among fits" value={n0(p3)} vs={`of ${leads.length} that fit`} />
+        <Scorecard label="Planned patients" value={n0(pts)} vs={`in the ${leads.length} that fit`} />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-6">
           <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-slate-500">Executive summary</h2>
           <ul className="mt-3 space-y-2.5">
             {bullets.map((b) => (
@@ -356,14 +355,14 @@ function Summary({ data, run, leads, caution, aside, p3, pts, trends, readouts30
             <button onClick={() => onNavigate?.('overview')} className="font-medium text-teal-800 hover:text-teal-900">Year-to-date trends →</button>
           </div>
         </div>
-        <dl className="grid grid-cols-2 border-t border-slate-900/[0.08] bg-slate-50/60 lg:grid-cols-1 lg:border-l lg:border-t-0">
-          {kpis.map(([l, v, gold]) => (
-            <div key={l} className="flex items-baseline justify-between gap-3 border-b border-slate-900/[0.06] px-5 py-3 last:border-b-0">
-              <dt className="text-[13px] text-slate-600">{l}</dt>
-              <dd className="font-mono text-xl tabular-nums" style={{ color: gold ? GOLD : '#0f172a' }}>{v}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+          <h2 className="mb-2 text-sm font-medium text-slate-900">How this week's {run.in_scope} screened</h2>
+          <Donut center={n0(run.in_scope)} sub="in scope" items={[
+            { name: 'Fit the profile', value: leads.length },
+            { name: 'Held for caution', value: caution.length },
+            { name: 'Set aside', value: aside.length },
+          ]} />
+        </div>
       </div>
     </header>
   );
@@ -415,5 +414,50 @@ function ThisWeek({ run, trends, weekly }: { run: Run; trends: TrendLine[]; week
         </div>
       </div>
     </section>
+  );
+}
+
+// Precision's therapeutic areas (Translational Taxonomy), from the registry
+// classification. Rare genetic and non-genetic are combined.
+function precisionTa(t: Trial): string {
+  const text = `${t.conditions.join(' ')} ${t.study_title}`.toLowerCase();
+  if (t.oncology_type === 'Solid tumor') return 'Solid tumor oncology';
+  if (t.oncology_type === 'Hematologic') return 'Hematologic malignancies';
+  if (t.rare_disease) return 'Rare disease';
+  if (t.therapeutic_area_group === 'Autoimmune, inflammation & respiratory') {
+    if (/asthma|copd|chronic obstructive|respirat|pulmonary|bronch/.test(text)) return 'Respiratory';
+    if (/crohn|colitis|bowel|psoria|dermatitis|eczema|hidradenitis|urticaria|alopecia|vitiligo|skin/.test(text)) return 'IBD and dermatology';
+    return 'Systemic autoimmune';
+  }
+  if (t.therapeutic_area_group === 'Neurology & muscle') return 'Neurology';
+  if (t.therapeutic_area_group === 'Infectious disease') return 'Infectious disease';
+  return 'Other areas';
+}
+
+// The weekly trend over the stored weeks, then what this week's fits are made of.
+function TrendAndMix({ data, run, leads, aside, asideReasons }: { data: Brief; run: Run; leads: Trial[]; aside: Trial[]; asideReasons: [string, number][] }) {
+  const weeks = [...new Set(data.history.map((h) => h.week_start))].filter((w) => w <= run.week_start).sort().slice(-16);
+  const sum = (w: string, f: (h: Brief['history'][number]) => number) => data.history.filter((h) => h.week_start === w).reduce((a, h) => a + f(h), 0);
+  const phases: [string, RegExp][] = [['Phase 1 and 1/2', /^(EARLY_PHASE1|PHASE1|PHASE1, PHASE2)$/], ['Phase 2', /^PHASE2$/], ['Phase 2/3 and 3', /^(PHASE2, PHASE3|PHASE3)$/], ['Phase 4', /^PHASE4$/]];
+  const phaseItems = phases.map(([name, re]) => ({ name, value: leads.filter((t) => re.test(t.phase ?? '')).length }));
+  const taRows = Object.entries(leads.reduce<Record<string, number>>((a, t) => { const k = precisionTa(t); a[k] = (a[k] ?? 0) + 1; return a; }, {})).map(([label, value]) => ({ label, value }));
+  const asideItems = asideReasons.slice(0, 4).map(([k, v]) => ({ name: ({ acad: 'Non-industry sponsor', inv: 'Investigator-initiated', diag: 'Diagnostic or screening', nondrug: 'Supportive or unphased' } as Record<string, string>)[k] ?? k, value: v }));
+  const stage = 'chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6';
+  const lbl = (w: string) => day(w).replace(/ \d{4}$/, '');
+  return (
+    <>
+      <Section title="The last 16 weeks" sub="U.S. registrations in the nine modalities each week, and how many fit">
+        <div className={`${stage} mt-4`}>
+          <AreaTrend x={weeks.map(lbl)} series={[{ name: 'Fit the profile', data: weeks.map((w) => sum(w, (h) => h.leads)) }, { name: 'In the nine modalities', data: weeks.map((w) => sum(w, (h) => h.n)) }]} />
+        </div>
+      </Section>
+      <Section title="What fit this week" sub={`The ${leads.length} trials that fit, by phase and therapeutic area, and why ${aside.length} were set aside`}>
+        <div className="mt-4 grid gap-6 lg:grid-cols-3">
+          <div className={stage}><h4 className="mb-2 text-sm font-medium text-slate-900">By phase</h4><Donut center={n0(leads.length)} sub="fit" items={phaseItems.filter((p) => p.value)} height="h-44" stack /></div>
+          <div className={stage}><h4 className="mb-4 text-sm font-medium text-slate-900">By therapeutic area</h4>{taRows.length ? <Ranked rows={taRows} /> : <p className="text-sm text-slate-500">None this week.</p>}</div>
+          <div className={stage}><h4 className="mb-2 text-sm font-medium text-slate-900">Set aside, by reason</h4>{asideItems.length ? <Donut center={n0(aside.length)} sub="set aside" items={asideItems} height="h-44" stack /> : <p className="text-sm text-slate-500">None this week.</p>}</div>
+        </div>
+      </Section>
+    </>
   );
 }

@@ -175,6 +175,13 @@ as $$
       order by count(*) filter (where period = 'cur') desc limit 40) z), '[]'::jsonb),
     'areas', coalesce((select jsonb_agg(jsonb_build_object('modality', modality, 'ta', ta, 'industry', industry, 'period', period, 'n', n))
       from (select modality, ta, industry, period, count(*)::int as n from win where kind = 'start' and period is not null and ta <> 'Outside the taxonomy' group by 1, 2, 3, 4) a), '[]'::jsonb),
+    'phases', coalesce((select jsonb_agg(jsonb_build_object('modality', modality, 'phase', phase, 'industry', industry, 'period', period, 'n', n))
+      from (select s.modality, case when s.phase in ('EARLY_PHASE1', 'PHASE1', 'PHASE1, PHASE2') then 'Phase 1 and 1/2' when s.phase = 'PHASE2' then 'Phase 2'
+              when s.phase in ('PHASE2, PHASE3', 'PHASE3') then 'Phase 2/3 and 3' when s.phase = 'PHASE4' then 'Phase 4' else 'Not phased' end as phase,
+              s.sponsor_class = 'INDUSTRY' as industry,
+              case when s.study_start_date between b.y0 and b.today then 'cur' else 'prior' end as period, count(*)::int as n
+            from s, b where s.study_start_date between b.y0 and b.today or s.study_start_date between b.ly0 and b.lyt
+            group by 1, 2, 3, 4) p), '[]'::jsonb),
     'sponsors_starting', (select count(distinct sponsor_name) from win where kind = 'start' and industry and period = 'cur')
   );
 $$;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { PFM_MODALITIES, dayLabel } from '../lib/trials';
+import { Donut, Ring, Scorecard } from './charts/Viz';
 
 // Overview: U.S. trials in the nine modalities, year to date. Every figure,
 // chart and trend compares 1 January to today with the same dates last year,
@@ -9,10 +10,9 @@ import { PFM_MODALITIES, dayLabel } from '../lib/trials';
 
 export type Trend = { trend_key: string; category: string; statement: string; direction: string; change_pct: number | null; modality: string | null; weeks: number; metric_now: number | null; metric_prior: number | null; n: number | null; evidence: { area?: string; window?: string } };
 type Monthly = { modality: string; industry: boolean; kind: 'start' | 'readout'; period: 'cur' | 'prior'; month: number; n: number };
-type Ytd = { snapshot_week: string; today: string; year: number; monthly: Monthly[]; areas: { modality: string; ta: string; industry: boolean; period: 'cur' | 'prior'; n: number }[]; sponsors: { sponsor_name: string; cur: number; prior: number; top_modality: string }[]; sponsors_starting: number };
+type Ytd = { snapshot_week: string; today: string; year: number; monthly: Monthly[]; phases: { modality: string; phase: string; industry: boolean; period: 'cur' | 'prior'; n: number }[]; areas: { modality: string; ta: string; industry: boolean; period: 'cur' | 'prior'; n: number }[]; sponsors: { sponsor_name: string; cur: number; prior: number; top_modality: string }[]; sponsors_starting: number };
 type Row = { key: string; name: string; cur: number; prior: number; change: number | null; trend?: Trend };
 
-const GOLD = '#a27c08';
 const stage = 'chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6';
 export const SHORT: Record<string, string> = {
   'Cell therapy': 'Cell therapy', 'AAV & viral vector gene therapy': 'Gene therapy', Radiopharmaceutical: 'Radiopharmaceuticals',
@@ -30,6 +30,7 @@ export function OverviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [modality, setModality] = useState('all');
   const [industry, setIndustry] = useState(true);
+  const [pick, setPick] = useState<{ kind: 'start' | 'readout'; m: number } | null>(null);
 
   useEffect(() => {
     Promise.all([supabase.rpc('ytd_overview'), supabase.rpc('trends')]).then(([a, b]) => {
@@ -65,6 +66,10 @@ export function OverviewPage() {
         sponsors: flag(ytd.sponsors.filter((x) => modality === 'all' || x.top_modality === modality).slice(0, 15)
           .map((x) => ({ key: `sponsor:${x.sponsor_name}`, name: x.sponsor_name, cur: x.cur, prior: x.prior, change: x.prior >= 3 ? change(x.cur, x.prior) : null }))),
       },
+      families: [['Cell and gene therapy', ['Cell therapy', 'AAV & viral vector gene therapy']], ['Biologics', ['mAb & large-molecule biologic', 'Checkpoint inhibitor / IO', 'Antibody-drug conjugate', 'Biosimilar']],
+        ['Targeted chemistry', ['Small molecule targeted therapy', 'Radiopharmaceutical', 'Peptide & oligonucleotide']]].map(([name, ms]) => ({ name: name as string, value: sum('start', 'cur', (r) => inMod(r) && (ms as string[]).includes(r.modality)) })),
+      phaseMix: ['Phase 1 and 1/2', 'Phase 2', 'Phase 2/3 and 3', 'Phase 4'].map((ph) => ({ name: ph, value: (ytd.phases ?? []).filter((r) => r.phase === ph && r.period === 'cur' && (!industry || r.industry) && (modality === 'all' || r.modality === modality)).reduce((a, r) => a + r.n, 0) })),
+      share: { ind: ytd.monthly.filter((r) => r.kind === 'start' && r.period === 'cur' && r.industry && inMod(r)).reduce((a, r) => a + r.n, 0), all: ytd.monthly.filter((r) => r.kind === 'start' && r.period === 'cur' && inMod(r)).reduce((a, r) => a + r.n, 0) },
       starts: { cur: sum('start', 'cur'), prior: sum('start', 'prior') },
       readouts: { cur: sum('readout', 'cur'), prior: sum('readout', 'prior') },
       startsByMonth: byMonth('start'), readoutsByMonth: byMonth('readout'),
@@ -95,10 +100,10 @@ export function OverviewPage() {
       </header>
 
       <section className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-        <Tile label="Studies started" value={v.starts.cur.toLocaleString()} sub={`${pct(change(v.starts.cur, v.starts.prior))} vs ${v.starts.prior.toLocaleString()} in ${y - 1}`} gold />
-        <Tile label="Readouts" value={v.readouts.cur.toLocaleString()} sub={`Primary completions · ${pct(change(v.readouts.cur, v.readouts.prior))} vs ${y - 1}`} />
-        <Tile label="Industry sponsors starting studies" value={ytd.sponsors_starting.toLocaleString()} sub="At least one new study this year" />
-        <Tile label="Trends" value={String(v.trends.length)} sub={`${rising} rising · ${v.trends.length - rising} falling`} />
+        <Scorecard label="Studies started" value={v.starts.cur.toLocaleString()} delta={change(v.starts.cur, v.starts.prior)} vs={`vs ${v.starts.prior.toLocaleString()} by this date in ${y - 1}`} spark={v.startsByMonth.slice(0, -1).map((d) => d.cur)} hero />
+        <Scorecard label="Readouts" value={v.readouts.cur.toLocaleString()} delta={change(v.readouts.cur, v.readouts.prior)} vs={`vs ${v.readouts.prior.toLocaleString()} by this date in ${y - 1}`} spark={v.readoutsByMonth.slice(0, -1).map((d) => d.cur)} />
+        <Scorecard label="Industry sponsors starting studies" value={ytd.sponsors_starting.toLocaleString()} vs="with at least one new study this year" />
+        <Scorecard label="Trends this week" value={String(v.trends.length)} vs={`${rising} rising · ${v.trends.length - rising} falling`} />
       </section>
 
       <section>
@@ -106,10 +111,21 @@ export function OverviewPage() {
         <Movers m={v.movers} y={y} />
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="flex flex-col"><H title="Starts by month" sub={`${y} vs ${y - 1}`} /><div className={`${stage} flex-1`}><Paired data={v.startsByMonth} y={y} partial={through} /></div></div>
-        <div className="flex flex-col"><H title="Readouts by month" sub={`Primary completions, ${y} vs ${y - 1}`} /><div className={`${stage} flex-1`}><Paired data={v.readoutsByMonth} y={y} partial={through} /></div></div>
+      <section>
+        <H title="Mix of studies started" sub={`Year to date, ${y}`} />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className={stage}><h4 className="mb-2 text-sm font-medium text-slate-900">By modality family</h4><Donut stack height="h-44" center={v.starts.cur.toLocaleString()} sub="started" items={v.families} /></div>
+          <div className={stage}><h4 className="mb-2 text-sm font-medium text-slate-900">By phase</h4><Donut stack height="h-44" center={v.starts.cur.toLocaleString()} sub="started" items={v.phaseMix} /></div>
+          <div className={stage}><h4 className="mb-2 text-sm font-medium text-slate-900">Industry share of starts</h4><Ring value={v.share.ind} total={v.share.all} label="Industry sponsored" sub="industry" />
+            <p className="mt-3 text-center text-sm text-slate-600">{v.share.ind.toLocaleString()} of {v.share.all.toLocaleString()} studies started this year</p></div>
+        </div>
       </section>
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="flex flex-col"><H title="Starts by month" sub={`${y} vs ${y - 1} · select a month to list its studies`} /><div className={`${stage} flex-1`}><Paired data={v.startsByMonth} y={y} partial={through} total={v.starts} noun="studies started" selected={pick?.kind === 'start' ? pick.m : null} onSelect={(m) => setPick(pick?.kind === 'start' && pick.m === m ? null : { kind: 'start', m })} /></div></div>
+        <div className="flex flex-col"><H title="Readouts by month" sub={`Primary completions, ${y} vs ${y - 1} · select a month`} /><div className={`${stage} flex-1`}><Paired data={v.readoutsByMonth} y={y} partial={through} total={v.readouts} noun="readouts" selected={pick?.kind === 'readout' ? pick.m : null} onSelect={(m) => setPick(pick?.kind === 'readout' && pick.m === m ? null : { kind: 'readout', m })} /></div></div>
+      </section>
+      {pick && <MonthStudies pick={pick} year={y} week={ytd.snapshot_week} modality={modality} industry={industry} onClose={() => setPick(null)} />}
 
       <details className="text-xs leading-5 text-slate-500">
         <summary className="cursor-pointer text-slate-600">How this is built</summary>
@@ -127,40 +143,107 @@ function H({ title, sub }: { title: string; sub: string }) {
   return <div className="mb-3 flex flex-wrap items-baseline gap-x-3"><h2 className="text-lg font-medium text-slate-900">{title}</h2><span className="text-sm text-slate-500">{sub}</span></div>;
 }
 
-function Tile({ label, value, sub, gold }: { label: string; value: string; sub: string; gold?: boolean }) {
-  return (
-    <div className="stat-card rounded-2xl border border-slate-900/[0.08] bg-white p-5">
-      <div className="text-[13px] text-slate-600">{label}</div>
-      <div className="my-2 text-[32px] font-medium leading-none tracking-[-0.02em] tabular-nums" style={{ color: gold ? GOLD : '#0f172a' }}>{value}</div>
-      <div className="text-xs text-slate-500">{sub}</div>
-    </div>
-  );
-}
-
 function Key({ cls, l, style }: { cls: string; l: string; style?: React.CSSProperties }) {
   return <span className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-sm ${cls}`} style={style} />{l}</span>;
 }
 
 
-function Paired({ data, y, partial }: { data: { m: number; cur: number; prior: number }[]; y: number; partial: string }) {
-  const max = Math.max(1, ...data.flatMap((d) => [d.cur, d.prior]));
+// Grouped columns per month: this year (yellow) beside last year (grey),
+// with values on the bars, a scale, a hover readout, and click to list the
+// month's studies.
+function Paired({ data, y, partial, total, noun, selected, onSelect }: {
+  data: { m: number; cur: number; prior: number }[]; y: number; partial: string; total: { cur: number; prior: number }; noun: string;
+  selected: number | null; onSelect: (m: number) => void;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const top = Math.max(1, ...data.flatMap((d) => [d.cur, d.prior]));
+  const step = top > 60 ? 20 : top > 30 ? 10 : 5, max = Math.ceil(top / step) * step;
+  const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
+  const focus = data.find((d) => d.m === (hover ?? selected));
   return (
-    <div className="flex h-full min-h-[240px] flex-col">
-      <div className="flex flex-1 items-end gap-2">
-        {data.map((d) => (
-          <div key={d.m} className="flex h-full flex-1 items-end justify-center gap-[2px]" title={`${MON[d.m - 1]}: ${d.cur} in ${y}, ${d.prior} in ${y - 1}`}>
-            <div className="w-1/2 rounded-t-sm bg-slate-400" style={{ height: `${(d.prior / max) * 100}%`, minHeight: d.prior ? 2 : 0 }} />
-            <div className="w-1/2 rounded-t-sm bg-teal-600" style={{ height: `${(d.cur / max) * 100}%`, minHeight: d.cur ? 2 : 0 }} />
+    <div className="flex h-full flex-col">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <div><span className="kpi-figure font-mono text-2xl tabular-nums text-slate-900">{total.cur.toLocaleString()}</span> <span className="text-sm text-slate-600">{noun} in {y} · {total.prior.toLocaleString()} in {y - 1} · {pct(change(total.cur, total.prior))}</span></div>
+        <div className="min-h-5 font-mono text-xs text-slate-600">{focus ? `${MON[focus.m - 1]}: ${focus.cur} in ${y}, ${focus.prior} in ${y - 1} (${pct(change(focus.cur, focus.prior))})` : ''}</div>
+      </div>
+      <div className="relative flex min-h-[220px] flex-1 pl-7">
+        {ticks.map((t) => (
+          <div key={t} className="pointer-events-none absolute left-7 right-0 border-t border-slate-200" style={{ bottom: `${(t / max) * 100}%` }}>
+            <span className="absolute -left-7 -top-2 w-6 text-right font-mono text-[10px] text-slate-500">{t}</span>
           </div>
         ))}
+        <div className="relative flex flex-1 items-end gap-2">
+          {data.map((d) => {
+            const on = selected === d.m, dim = selected !== null && !on;
+            return (
+              <button key={d.m} onClick={() => onSelect(d.m)} onPointerEnter={() => setHover(d.m)} onPointerLeave={() => setHover(null)}
+                aria-label={`${MON[d.m - 1]}: ${d.cur} in ${y}, ${d.prior} in ${y - 1}`} aria-pressed={on}
+                className={`flex h-full flex-1 items-end justify-center gap-[2px] rounded-sm ${on ? 'bg-white/10' : hover === d.m ? 'bg-white/5' : ''} ${dim ? 'opacity-50' : ''}`}>
+                <Bar v={d.prior} max={max} cls="bg-slate-400" />
+                <Bar v={d.cur} max={max} cls="bg-teal-600" />
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="mt-2 flex gap-2 border-t border-slate-300 pt-1.5">{data.map((d) => <span key={d.m} className="flex-1 text-center font-mono text-[10px] text-slate-500">{MON[d.m - 1]}</span>)}</div>
-      <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500"><Key cls="bg-teal-600" l={String(y)} /><Key cls="bg-slate-400" l={String(y - 1)} /><span>Current month through {partial}</span></div>
+      <div className="mt-2 flex gap-2 border-t border-slate-300 pl-7 pt-1.5">{data.map((d) => <span key={d.m} className="flex-1 text-center font-mono text-[10px] text-slate-500">{MON[d.m - 1]}</span>)}</div>
+      <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500"><Key cls="bg-teal-600" l={String(y)} /><Key cls="bg-slate-400" l={String(y - 1)} /><span>{MON[data[data.length - 1].m - 1]} is through {partial}</span></div>
     </div>
   );
 }
 
+function Bar({ v, max, cls }: { v: number; max: number; cls: string }) {
+  return (
+    <div className="flex h-full w-1/2 flex-col justify-end">
+      <span className="mb-0.5 text-center font-mono text-[9px] tabular-nums text-slate-600">{v || ''}</span>
+      <div className={`rounded-t-sm ${cls}`} style={{ height: `${(v / max) * 100}%`, minHeight: v ? 2 : 0 }} />
+    </div>
+  );
+}
 
+type MonthStudy = { nct_id: string; study_title: string; sponsor_name: string; modality: string; phase: string | null; source_url: string | null };
+const PH: Record<string, string> = { EARLY_PHASE1: 'Phase 1', PHASE1: 'Phase 1', 'PHASE1, PHASE2': 'Phase 1/2', PHASE2: 'Phase 2', 'PHASE2, PHASE3': 'Phase 2/3', PHASE3: 'Phase 3', PHASE4: 'Phase 4' };
+
+// The studies behind a selected month.
+function MonthStudies({ pick, year, week, modality, industry, onClose }: { pick: { kind: 'start' | 'readout'; m: number }; year: number; week: string; modality: string; industry: boolean; onClose: () => void }) {
+  const [rows, setRows] = useState<MonthStudy[] | null>(null);
+  useEffect(() => {
+    setRows(null);
+    const col = pick.kind === 'start' ? 'study_start_date' : 'primary_completion_date';
+    const from = `${year}-${String(pick.m).padStart(2, '0')}-01`;
+    const to = new Date(Date.UTC(year, pick.m, 1)).toISOString().slice(0, 10);
+    let q = supabase.from('cgt_trial_market_snapshots')
+      .select('nct_id, study_title, sponsor_name, modality, phase, source_url')
+      .eq('snapshot_week', week).gte(col, from).lt(col, to).in('modality', modality === 'all' ? PFM_MODALITIES : [modality]).order(col).limit(300);
+    if (industry) q = q.eq('sponsor_class', 'INDUSTRY');
+    q.then(({ data }) => setRows((data ?? []) as MonthStudy[]));
+  }, [pick, year, week, modality, industry]);
+  return (
+    <section className="rounded-2xl border border-slate-900/[0.08] bg-white">
+      <div className="flex items-center justify-between border-b border-slate-900/[0.08] px-5 py-3">
+        <h3 className="text-sm font-medium text-slate-900">{pick.kind === 'start' ? 'Studies started' : 'Readouts'} in {MON[pick.m - 1]} {year}{rows ? ` · ${rows.length}` : ''}</h3>
+        <button onClick={onClose} className="text-sm text-slate-500 hover:text-slate-900">Close</button>
+      </div>
+      {!rows ? <div className="flex items-center gap-2 p-5 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading</div> : (
+        <div className="max-h-[420px] overflow-y-auto">
+          <table className="w-full text-sm">
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.nct_id} className="border-b border-slate-900/[0.05] align-top last:border-0">
+                  <td className="px-5 py-2.5"><div className="text-slate-900">{r.sponsor_name}</div><div className="line-clamp-1 text-xs text-slate-500">{r.study_title}</div></td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">{SHORT[r.modality]}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">{PH[r.phase ?? ''] ?? 'Not phased'}</td>
+                  <td className="whitespace-nowrap px-5 py-2.5 text-right"><a href={r.source_url ?? `https://clinicaltrials.gov/study/${r.nct_id}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-slate-500 hover:text-teal-800">{r.nct_id}</a></td>
+                </tr>
+              ))}
+              {!rows.length && <tr><td className="p-5 text-sm text-slate-500">No studies in this month for this view.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
 // One ranked chart for what is moving: modalities, therapeutic areas or
 // sponsors. Rows run from the largest rise to the largest fall; sponsors are
