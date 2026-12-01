@@ -15,7 +15,7 @@ type Change = { id: number; detected_on: string; nct_id: string; change_type: st
 type Us = { today: string; news: News[]; registrations: Reg[]; changes: Change[] };
 type Event = { kind: 'completion' | 'start'; date: string; nct_id: string; study_title: string; sponsor_name: string; sponsor_class: string | null; modality: string; phase: string | null; source_url: string | null };
 type Cat = { snapshot_week: string; today: string; events: Event[] };
-type Trend = { trend_key: string; statement: string; direction: string; change_pct: number | null; modality: string | null; weeks: number };
+type Trend = { trend_key: string; category: string; statement: string; direction: string; change_pct: number | null; modality: string | null; weeks: number; metric_now: number | null; metric_prior: number | null; n: number | null; evidence: { area?: string } };
 
 const GOLD = '#a27c08';
 const stage = 'chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6';
@@ -77,7 +77,6 @@ export function OverviewPage() {
   if (error) return <p className="text-sm text-red-800">The overview could not load: {error}</p>;
   if (!v || !cat || !overview) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading the overview</div>;
 
-  const up = v.mom[0];
   const p3due = v.due90.filter((e) => /PHASE3/.test(e.phase ?? '')).length;
 
   return (
@@ -99,8 +98,13 @@ export function OverviewPage() {
       <section className="grid grid-cols-2 gap-6 lg:grid-cols-4">
         <Tile label="Active studies" value={overview.active_total.toLocaleString()} sub={`${overview.active_industry.toLocaleString()} industry · ${overview.industry_sponsors_active} sponsors`} />
         <Tile label="Readouts in 90 days" value={v.due90.length.toLocaleString()} sub={`${p3due} Phase 3`} gold />
-        {up && <Tile label="Fastest-growing" value={pct(up.change!)} sub={`${SHORT[up.modality]} starts, year over year`} />}
+        <Tile label="Trends this week" value={String(v.trends.length)} sub={`${v.trends.filter((t) => t.direction !== 'down').length} rising · ${v.trends.filter((t) => t.direction === 'down').length} falling`} />
         <Tile label="New this week" value={String(v.fitsWeek)} sub={`trials that fit · ${v.announced.length} announced, not registered`} />
+      </section>
+
+      <section id="trends">
+        <H title="Trends" sub="What is moving this week, recomputed every Monday" />
+        {v.trends.length ? <TrendGrid trends={v.trends} /> : <p className={`${card} text-sm text-slate-500`}>No trends in this view.</p>}
       </section>
 
       <section>
@@ -171,20 +175,6 @@ export function OverviewPage() {
         </div>
       </section>
 
-      {v.trends.length > 0 && (
-        <section>
-          <H title="Running trends" sub="Recomputed every Monday" />
-          <ul className={`${card} divide-y divide-slate-900/[0.05] !py-1`}>
-            {v.trends.map((t) => (
-              <li key={t.trend_key} className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
-                {t.direction === 'down' ? <ArrowDownRight className="h-4 w-4 text-slate-400" /> : <ArrowUpRight className="h-4 w-4" style={{ color: GOLD }} />}
-                <span className="text-slate-800">{t.statement}</span>
-                <span className="font-mono text-xs text-slate-500">{t.weeks > 1 ? `${t.weeks} wks` : 'new'}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <details className="text-xs leading-5 text-slate-500">
         <summary className="cursor-pointer text-slate-600">How this is built</summary>
@@ -291,6 +281,51 @@ function DayBars({ days }: { days: { d: string; all: number; fit: number }[] }) 
       <div className="mt-1.5 flex gap-1 border-t border-slate-300 pt-1.5">
         {days.map((x) => <span key={x.d} className="flex-1 text-center font-mono text-[10px] text-slate-500">{Number(x.d.slice(8, 10))}</span>)}
       </div>
+    </div>
+  );
+}
+
+// Each trend as a card: the change, before vs now as paired bars, and how
+// long it has held. Announcement trends have no prior period, so they show
+// the count alone.
+function TrendGrid({ trends }: { trends: Trend[] }) {
+  const order = ['Study starts', 'Therapeutic area', 'New registrations', 'Indication shift', 'Sponsor momentum', 'Announcements'];
+  const sorted = [...trends].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || Math.abs(b.change_pct ?? 0) - Math.abs(a.change_pct ?? 0));
+  return (
+    <div className={`${stage} grid gap-px overflow-hidden !p-0 sm:grid-cols-2 xl:grid-cols-4`}>
+      {sorted.map((t) => {
+        const up = t.direction !== 'down';
+        const name = t.category === 'Therapeutic area' ? t.evidence?.area ?? '' : t.category === 'Sponsor momentum' ? t.statement.split(' started ')[0] : t.modality ? SHORT[t.modality] ?? t.modality : '';
+        const metric = ({ 'Study starts': 'Study starts, year over year', 'Therapeutic area': 'Industry starts, year over year', 'New registrations': 'New U.S. registrations a week',
+          'Indication shift': `Industry starts in ${t.evidence?.area ?? ''}`, 'Sponsor momentum': 'Studies started, 6 months vs prior 6', Announcements: 'Announced in the last 30 days' } as Record<string, string>)[t.category] ?? t.category;
+        const prior = t.metric_prior, now = t.metric_now ?? t.n ?? 0, max = Math.max(now, prior ?? 0, 1);
+        return (
+          <div key={t.trend_key} className="flex flex-col bg-slate-50 p-5" title={t.statement}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0"><div className="text-xs text-slate-500">{metric}</div><div className="mt-0.5 truncate text-[15px] font-medium text-slate-900">{name}</div></div>
+              {up ? <ArrowUpRight className="h-4 w-4 shrink-0 text-teal-600" /> : <ArrowDownRight className="h-4 w-4 shrink-0 text-slate-500" />}
+            </div>
+            <div className={`my-3 text-[32px] font-medium leading-none tabular-nums ${up ? 'text-teal-600' : 'text-slate-700'}`}>
+              {t.change_pct !== null ? `${t.change_pct > 0 ? '+' : ''}${Math.round(t.change_pct)}%` : now}
+            </div>
+            <div className="mt-auto space-y-1.5">
+              {prior !== null && <Pair label="Before" v={prior} max={max} cls="bg-slate-400" />}
+              <Pair label={prior !== null ? 'Now' : 'Count'} v={now} max={max} cls={up ? 'bg-teal-600' : 'bg-slate-500'} />
+            </div>
+            <div className="mt-3 font-mono text-[10px] text-slate-500">{t.weeks > 1 ? `${t.weeks} weeks running` : 'New this week'}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Pair({ label, v, max, cls }: { label: string; v: number; max: number; cls: string }) {
+  return (
+    <div className="grid grid-cols-[44px_minmax(0,1fr)_40px] items-center gap-2 text-[11px] text-slate-500">
+      <span>{label}</span>
+      <span className="h-2 rounded-full bg-slate-100"><i className={`block h-full rounded-full ${cls}`} style={{ width: `${(v / max) * 100}%` }} /></span>
+      <span className="text-right font-mono tabular-nums text-slate-700">{Number.isInteger(v) ? v : v.toFixed(1)}</span>
     </div>
   );
 }

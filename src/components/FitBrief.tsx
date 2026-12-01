@@ -18,6 +18,7 @@ type Trial = {
 type Run = { week_start: string; week_end: string; pulled_at: string; registrations_total: number; in_scope: number; complete: boolean; through_date: string | null };
 type Week = { week_start: string; complete: boolean; through: string };
 type Extras = { status_changes: number; announced: number; ous_registrations: number };
+type TrendLine = { trend_key: string; statement: string; direction: string; change_pct: number | null; weeks: number };
 type Brief = { run: Run | null; weeks: Week[]; trials: Trial[]; history: { week_start: string; modality: string; n: number; leads: number }[]; week_extras: Extras | null };
 
 const GOLD = '#a27c08';
@@ -58,6 +59,11 @@ export function FitBrief({ onNavigate }: { onNavigate?: (p: PageKey) => void }) 
   const [week, setWeek] = useState<string | null>(null);
   const [data, setData] = useState<Brief | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [trends, setTrends] = useState<TrendLine[]>([]);
+
+  useEffect(() => {
+    supabase.rpc('trends').then(({ data: d }) => setTrends((d?.trends ?? []) as TrendLine[]));
+  }, []);
 
   useEffect(() => {
     setData(null);
@@ -67,10 +73,10 @@ export function FitBrief({ onNavigate }: { onNavigate?: (p: PageKey) => void }) 
   if (error) return <p className="text-sm text-red-800">The fit brief could not load: {error}</p>;
   if (!data) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading the fit brief</div>;
   if (!data.run) return <p className="rounded-2xl border border-slate-900/[0.08] bg-white p-6 text-sm text-slate-600">No fit brief has been captured yet. The first issue appears after the Monday capture runs.</p>;
-  return <Issue data={data} onWeek={setWeek} onNavigate={onNavigate} />;
+  return <Issue data={data} trends={trends} onWeek={setWeek} onNavigate={onNavigate} />;
 }
 
-function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) => void; onNavigate?: (p: PageKey) => void }) {
+function Issue({ data, trends, onWeek, onNavigate }: { data: Brief; trends: TrendLine[]; onWeek: (w: string) => void; onNavigate?: (p: PageKey) => void }) {
   const { run, trials } = data as Brief & { run: Run };
   const leads = trials.filter((t) => t.disposition === 'lead');
   const caution = trials.filter((t) => t.disposition === 'caution');
@@ -82,31 +88,7 @@ function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) 
 
   return (
     <div>
-      <header className="grid gap-6 lg:grid-cols-2">
-        <div className="flex flex-col justify-between gap-6 rounded-2xl border border-slate-900/[0.08] bg-white p-6">
-          <div>
-            <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-slate-500">
-              <span>U.S. · {day(run.week_start)} to {day(run.week_end)}{run.complete ? '' : ' (in progress)'}</span>
-              {data.weeks.length > 1 && (
-                <select aria-label="Choose a week" value={run.week_start} onChange={(e) => onWeek(e.target.value)} className="rounded-md border border-slate-900/10 bg-white px-2 py-1 text-xs text-slate-700">
-                  {data.weeks.map((w) => <option key={w.week_start} value={w.week_start}>Week of {day(w.week_start)}{w.complete ? '' : ' (in progress)'}</option>)}
-                </select>
-              )}
-            </div>
-            <h1 className="mt-3 text-3xl font-medium tracking-[-0.02em] text-slate-900">Weekly brief</h1>
-            <p className="mt-2 text-lg leading-7 text-slate-700"><span className="font-medium" style={{ color: GOLD }}>{leads.length} new U.S. trials</span> fit Precision's profile{run.complete ? '' : ' so far'}</p>
-            <p className="mt-1 font-mono text-xs text-slate-500">{p3} in Phase 3 · {n0(pts)} planned patients{caution.length ? ` · ${caution.length} held for caution` : ''}</p>
-          </div>
-          {data.week_extras && <AlsoThisWeek x={data.week_extras} onNavigate={onNavigate} />}
-        </div>
-        <div className="chart-stage flex flex-col justify-center rounded-2xl border border-slate-900/[0.08] bg-white p-6">
-          <Funnel steps={[
-            ['First posted with a U.S. site', run.registrations_total, 'bg-slate-400'],
-            ['In the nine modalities', run.in_scope, 'bg-slate-500'],
-            ['Fit the profile', leads.length, 'bg-teal-600'],
-          ]} />
-        </div>
-      </header>
+      <Summary data={data} run={run} leads={leads} caution={caution} aside={aside} p3={p3} pts={pts} trends={trends} onWeek={onWeek} onNavigate={onNavigate} />
 
       <Section title="By modality" sub="Every U.S. registration in the nine modalities this week">
         <Matrix trials={trials} history={data.history} week={run.week_start} />
@@ -294,34 +276,79 @@ function Angles({ leads }: { leads: Trial[] }) {
   );
 }
 
-function Funnel({ steps }: { steps: [string, number, string][] }) {
-  const max = Math.max(1, ...steps.map(([, n]) => n));
+// Headline and executive summary, written from the week's numbers every
+// issue: volume against the trailing average, what fit, the biggest mover,
+// the largest program, and the top running trend.
+function Summary({ data, run, leads, caution, aside, p3, pts, trends, onWeek, onNavigate }: {
+  data: Brief; run: Run; leads: Trial[]; caution: Trial[]; aside: Trial[]; p3: number; pts: number; trends: TrendLine[];
+  onWeek: (w: string) => void; onNavigate?: (p: PageKey) => void;
+}) {
+  const earlier = [...new Set(data.history.map((h) => h.week_start))].filter((w) => w < run.week_start).sort().slice(-4);
+  const avg = (f: (h: Brief['history'][number]) => number, mod?: string) => earlier.length
+    ? data.history.filter((h) => earlier.includes(h.week_start) && (!mod || h.modality === mod)).reduce((a, h) => a + f(h), 0) / earlier.length : null;
+  const avgScope = avg((h) => h.n), avgLeads = avg((h) => h.leads);
+  const byMod = MODS.map(([k]) => ({ k, n: data.trials.filter((t) => t.modality === k).length, fit: leads.filter((t) => t.modality === k).length, avg: avg((h) => h.n, k) ?? 0 }));
+  const topFit = [...byMod].sort((a, b) => b.fit - a.fit)[0];
+  const mover = [...byMod].filter((m) => m.n + m.avg >= 3).sort((a, b) => Math.abs(b.n - b.avg) - Math.abs(a.n - a.avg))[0];
+  const biggest = [...leads].sort((a, b) => (b.enrollment ?? 0) - (a.enrollment ?? 0))[0];
+  const vs = (now: number, prior: number | null) => prior === null ? '' : now > prior * 1.1 ? `, above the 4-week average of ${prior.toFixed(1)}` : now < prior * 0.9 ? `, below the 4-week average of ${prior.toFixed(1)}` : `, in line with the 4-week average of ${prior.toFixed(1)}`;
+  const trend = [...trends].filter((t) => t.change_pct !== null).sort((x, y) => Math.abs(y.change_pct ?? 0) - Math.abs(x.change_pct ?? 0))[0] ?? trends[0];
+  const sofar = run.complete ? '' : ' so far';
+
+  const headline = `${leads.length} new U.S. trial${leads.length === 1 ? '' : 's'} fit Precision's profile${run.complete ? ' this week' : ' so far this week'}${topFit?.fit ? `, led by ${SHORT_MOD[topFit.k]} (${topFit.fit})` : ''}`;
+  const bullets = [
+    `${n0(run.registrations_total)} interventional trials with a U.S. site were first posted${sofar}; ${run.in_scope} fall in the nine modalities${vs(run.in_scope, avgScope)}.`,
+    `${leads.length} fit the profile${vs(leads.length, avgLeads)}: ${p3} in Phase 3, ${n0(pts)} planned patients${caution.length ? `, and ${caution.length} more held for caution` : ''}. ${aside.length} were set aside, mostly non-industry sponsors.`,
+    mover && Math.abs(mover.n - mover.avg) >= 2 ? `${SHORT_MOD[mover.k]} moved most: ${mover.n} registrations against a 4-week average of ${mover.avg.toFixed(1)}.` : null,
+    biggest ? `Largest program that fits: ${biggest.sponsor_name}, ${phase(biggest.phase)} in ${SHORT_MOD[biggest.modality].toLowerCase()}${biggest.enrollment ? `, ${n0(biggest.enrollment)} planned patients` : ''}.` : null,
+    trend ? `Trend to watch: ${trend.statement.replace(/\.$/, '')}.` : null,
+  ].filter(Boolean) as string[];
+  const kpis: [string, string, boolean?][] = [
+    ['First posted, U.S.', n0(run.registrations_total)], ['In the nine modalities', n0(run.in_scope)], ['Fit the profile', n0(leads.length), true],
+    ['Phase 3', n0(p3)], ['Planned patients', n0(pts)],
+  ];
+
   return (
-    <div className="space-y-5" role="img" aria-label={steps.map(([l, n]) => `${l}: ${n}`).join(', ')}>
-      {steps.map(([label, n, fill]) => (
-        <div key={label}>
-          <div className="mb-1.5 flex items-baseline justify-between"><span className="text-sm text-slate-600">{label}</span><span className="kpi-figure font-mono text-2xl tabular-nums text-slate-900">{n0(n)}</span></div>
-          <div className="h-2.5 rounded-full bg-slate-100"><div className={`h-full rounded-full ${fill}`} style={{ width: `${Math.max(1.5, (n / max) * 100)}%` }} /></div>
+    <header>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-mono text-xs text-slate-500">Weekly brief · U.S. · {day(run.week_start)} to {day(run.week_end)}{run.complete ? '' : ' (in progress)'}</p>
+        {data.weeks.length > 1 && (
+          <select aria-label="Choose a week" value={run.week_start} onChange={(e) => onWeek(e.target.value)} className="rounded-md border border-slate-900/10 bg-white px-2 py-1 text-xs text-slate-700">
+            {data.weeks.map((w) => <option key={w.week_start} value={w.week_start}>Week of {day(w.week_start)}{w.complete ? '' : ' (in progress)'}</option>)}
+          </select>
+        )}
+      </div>
+      <h1 className="mt-3 max-w-5xl text-[32px] font-medium leading-tight tracking-[-0.02em] text-slate-900">{headline}</h1>
+
+      <div className="mt-6 grid overflow-hidden rounded-2xl border border-slate-900/[0.08] bg-white lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="p-6">
+          <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-slate-500">Executive summary</h2>
+          <ul className="mt-3 space-y-2.5">
+            {bullets.map((b) => (
+              <li key={b} className="grid grid-cols-[12px_minmax(0,1fr)] gap-3 text-[15px] leading-6 text-slate-700">
+                <i className="mt-[9px] h-1.5 w-1.5 rounded-full" style={{ background: GOLD }} />{b}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-900/[0.08] pt-4 text-sm">
+            {data.week_extras && <>
+              <button onClick={() => onNavigate?.('ous')} className="text-slate-700 hover:text-teal-800"><b className="font-mono font-medium">{n0(data.week_extras.ous_registrations)}</b> outside the U.S. →</button>
+              <button onClick={() => onNavigate?.('overview')} className="text-slate-700 hover:text-teal-800"><b className="font-mono font-medium">{data.week_extras.announced}</b> announced, not registered →</button>
+              <button onClick={() => onNavigate?.('overview')} className="text-slate-700 hover:text-teal-800"><b className="font-mono font-medium">{data.week_extras.status_changes}</b> status changes →</button>
+            </>}
+            <button onClick={() => onNavigate?.('overview')} className="font-medium text-teal-800 hover:text-teal-900">All trends →</button>
+          </div>
         </div>
-      ))}
-    </div>
+        <dl className="grid grid-cols-2 border-t border-slate-900/[0.08] bg-slate-50/60 lg:grid-cols-1 lg:border-l lg:border-t-0">
+          {kpis.map(([l, v, gold]) => (
+            <div key={l} className="flex items-baseline justify-between gap-3 border-b border-slate-900/[0.06] px-5 py-3 last:border-b-0">
+              <dt className="text-[13px] text-slate-600">{l}</dt>
+              <dd className="font-mono text-xl tabular-nums" style={{ color: gold ? GOLD : '#0f172a' }}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </header>
   );
 }
 
-function AlsoThisWeek({ x, onNavigate }: { x: Extras; onNavigate?: (p: PageKey) => void }) {
-  const items: [string, number, PageKey][] = [
-    ['Outside the U.S.', x.ous_registrations, 'ous'],
-    ['Announced, not registered', x.announced, 'overview'],
-    ['Status changes', x.status_changes, 'overview'],
-  ];
-  return (
-    <div className="grid grid-cols-3 divide-x divide-slate-900/[0.08] border-t border-slate-900/[0.08] pt-4">
-      {items.map(([label, n, page]) => (
-        <button key={label} onClick={() => onNavigate?.(page)} className="px-3 text-left first:pl-0 hover:text-teal-800">
-          <div className={`font-mono text-xl tabular-nums ${n ? 'text-slate-900' : 'text-slate-300'}`}>{n0(n)}</div>
-          <div className="text-xs text-slate-500">{label} →</div>
-        </button>
-      ))}
-    </div>
-  );
-}
