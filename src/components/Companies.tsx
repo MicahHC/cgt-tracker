@@ -90,6 +90,8 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
 
   const filtered = rows.filter(r => {
     const c = r.company;
+    // Excluded records are cleanup leftovers (duplicates, academic false positives).
+    if (c.status?.toLowerCase() === 'excluded') return false;
     if (search && !(
       c.company_name.toLowerCase().includes(search.toLowerCase()) ||
       (c.parent_company || '').toLowerCase().includes(search.toLowerCase())

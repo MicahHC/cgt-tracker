@@ -24,6 +24,8 @@ import { isSuppressedAbmRow } from '../lib/abmSuppression';
 
 interface Props {
   onOpenAsset: (id: string) => void;
+  // Show InspiroGene ABM controls and audience sections (admins only).
+  abm?: boolean;
 }
 
 interface ChangeRow extends CgtChangeLog {
@@ -161,7 +163,7 @@ function segmentColor(seg: AbmAudienceSegment | string): string {
   }
 }
 
-function AssetBrief({ onOpenAsset }: Props) {
+function AssetBrief({ onOpenAsset, abm = false }: Props) {
   const [loading, setLoading] = useState(true);
   const [week, setWeek] = useState<string | null>(null);
   const [availableWeeks, setAvailableWeeks] = useState<string[]>([]);
@@ -649,14 +651,14 @@ function AssetBrief({ onOpenAsset }: Props) {
           </select>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          <button
+          {abm && <button
             type="button"
             onClick={() => setShowLegacyEngagement(value => !value)}
             className="text-xs text-slate-500 hover:text-slate-800 underline"
           >
             {showLegacyEngagement ? 'Hide legacy campaign data' : 'Show legacy campaign data'}
-          </button>
-          {showLegacyEngagement && <>
+          </button>}
+          {abm && showLegacyEngagement && <>
           <select
             value={uploadSegment}
             onChange={e => setUploadSegment(e.target.value as AbmAudienceSegment)}
@@ -734,6 +736,7 @@ function AssetBrief({ onOpenAsset }: Props) {
         </section>
       )}
 
+      {abm && <>
       <section className="reveal reveal-delay-1">
         <header className="mb-6">
           <span className="prestige-eyebrow prestige-eyebrow-light">Audience watch</span>
@@ -788,6 +791,7 @@ function AssetBrief({ onOpenAsset }: Props) {
           <p className="text-sm text-slate-500">No Early-to-Late clinical or verified launch-audience move was logged this week.</p>
         )}
       </section>
+      </>}
 
       {/* ABM Audience Engagement Intelligence */}
       {showLegacyEngagement && showAudienceEngagementBrief && briefData.brief && (
@@ -1598,7 +1602,7 @@ function BriefSegmentCard({ seg }: { seg: BriefSegment }) {
 // Two briefs share this page: the trial fit brief (new ClinicalTrials.gov
 // registrations screened against the PFM fit rules) and the asset brief
 // (reviewed changes across tracked therapies).
-export function WeeklyBriefPage({ onOpenAsset }: Props) {
+export function WeeklyBriefPage({ onOpenAsset, abm = false }: Props) {
   const [view, setView] = useState<'fit' | 'assets'>(() => {
     try { return (localStorage.getItem('weekly-brief-view') as 'fit' | 'assets') || 'fit'; } catch { return 'fit'; }
   });
@@ -1611,7 +1615,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
             className={`rounded-md px-3 py-1.5 ${view === k ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
         ))}
       </div>
-      {view === 'fit' ? <FitBrief /> : <AssetBrief onOpenAsset={onOpenAsset} />}
+      {view === 'fit' ? <FitBrief /> : <AssetBrief onOpenAsset={onOpenAsset} abm={abm} />}
     </div>
   );
 }

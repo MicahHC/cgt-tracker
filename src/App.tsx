@@ -55,6 +55,9 @@ function Workspace() {
 
   // Admins and analysts see edit and scoring controls; viewers get a read-only site.
   const canEdit = role === 'admin' || role === 'analyst';
+  // InspiroGene ABM audiences and engagement data are admin-only (see the
+  // 20261201180000 migration); everyone else never sees those controls.
+  const isAdmin = role === 'admin';
 
   function navigate(p: PageKey) {
     setPage(p);
@@ -89,20 +92,20 @@ function Workspace() {
       );
     }
     switch (page) {
-      case 'dashboard': return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} />;
+      case 'dashboard': return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} abm={isAdmin} />;
       case 'assets': return <AssetsList onOpenAsset={openAsset} onCreateAsset={() => setCreatingAsset(true)} canEdit={canEdit} />;
       case 'companies': return <Companies onOpenAsset={openAsset} canEdit={canEdit} />;
       case 'scoring': return <ScoringPage />;
       case 'changelog': return <ChangeLogPage onOpenAsset={openAsset} />;
       case 'scorehistory': return <ScoreHistoryPage onOpenAsset={openAsset} />;
       case 'catalysts': return <CatalystsPage onOpenAsset={openAsset} />;
-      case 'weeklybrief': return <WeeklyBriefPage onOpenAsset={openAsset} />;
-      case 'abmaudience': return <AbmAudiencePage />;
+      case 'weeklybrief': return <WeeklyBriefPage onOpenAsset={openAsset} abm={isAdmin} />;
+      case 'abmaudience': return isAdmin ? <AbmAudiencePage /> : <Dashboard onNavigate={navigate} onOpenAsset={openAsset} abm={false} />;
       case 'marketintelligence': return <MarketDemandPage />;
       case 'trials': return <TrialsPage />;
       case 'landscape': return <LandscapePage />;
       case 'admin': return <AdminPage />;
-      default: return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} />;
+      default: return <Dashboard onNavigate={navigate} onOpenAsset={openAsset} abm={isAdmin} />;
     }
   }
 

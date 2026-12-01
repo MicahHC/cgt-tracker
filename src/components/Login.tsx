@@ -98,7 +98,7 @@ export function SetPassword() {
   }
 
   return (
-    <Shell title="Choose a password" subtitle={user?.email ? `For ${user.email}` : 'For your CGT Intelligence account'}>
+    <Shell title="Choose a password" subtitle={user?.email ? `For ${user.email}` : 'For your PFM Trial Tracker account'}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block">
           <span className="mb-1.5 block text-sm text-slate-700">New password</span>

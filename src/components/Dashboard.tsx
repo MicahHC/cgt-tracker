@@ -18,9 +18,11 @@ import { chartTheme } from './charts/chartTheme';
 interface DashboardProps {
   onNavigate: (page: PageKey) => void;
   onOpenAsset: (id: string) => void;
+  // Show the InspiroGene ABM audience card (admins only).
+  abm?: boolean;
 }
 
-export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
+export function Dashboard({ onNavigate, onOpenAsset, abm = false }: DashboardProps) {
   const [assets, setAssets] = useState<CgtAsset[]>([]);
   const [companies, setCompanies] = useState<CgtCompany[]>([]);
   const [companyCount, setCompanyCount] = useState(0);
@@ -139,7 +141,7 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
         <StatCard label="On-Market" value={onMarket.length} note={`${onMarketCompanies} companies`} onClick={() => onNavigate('assets')} />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <section className={`grid gap-6 ${abm ? 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}`}>
         <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <div>
@@ -164,7 +166,7 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
           </dl>
         </div>
 
-        <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+        {abm && <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-6">
           <h2 className="text-base font-medium text-slate-900">Audience readiness</h2>
           <p className="mt-1 text-sm text-slate-500">Accounts (companies) in ABM audiences with a source-reviewed U.S. launch window, after removing clients and duplicates. The chart counts assets</p>
           {audienceError && <p role="alert" className="mt-4 text-sm text-red-700">Audience counts unavailable. <button className="underline" onClick={refreshAudiences}>Retry</button></p>}
@@ -176,7 +178,7 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
               <AudienceMetric label="Priority 2 ABM accounts" value={priorityCounts['Priority 2'] || 0} detail="Launch in 19 to 24 months" onClick={() => onNavigate('abmaudience')} />
             </dl>
           )}
-        </div>
+        </div>}
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
