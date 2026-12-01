@@ -3,10 +3,11 @@ import { ArrowDownRight, ArrowUpRight, ExternalLink, Loader2 } from 'lucide-reac
 import { supabase } from '../lib/supabase';
 import { EVENT_LABEL, PFM_MODALITIES, dayLabel, phaseLabel, statusLabel } from '../lib/trials';
 import { AHEAD, momentum, type MonthlyStarts } from '../lib/projection';
+import { Ridgeline, type Overview } from './LandscapeCharts';
 
-// Signals: what is moving in U.S. trials in the nine modalities, on one page.
-// Takeaways first, then momentum, what is coming up, what is new, and the
-// running list of trends. Method notes sit at the bottom.
+// Overview: the state of U.S. trials in the nine modalities and what is
+// moving, on one page. Takeaways first, then momentum, starts by month, what
+// is coming up, what is new, and the running list of trends.
 
 type News = { id: number; url: string; published_at: string; title: string; company: string | null; event_type: string; modality: string; link_status: string; linked_nct: string | null; kind: string };
 type Reg = { nct_id: string; first_posted: string; sponsor_name: string; sponsor_class: string | null; phase: string | null; modality: string; disposition: string; study_title: string; source_url: string | null };
@@ -28,21 +29,22 @@ const card = 'rounded-2xl border border-slate-900/[0.08] bg-white p-5';
 const pct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
-export function SignalsPage() {
+export function OverviewPage() {
   const [us, setUs] = useState<Us | null>(null);
   const [cat, setCat] = useState<Cat | null>(null);
   const [starts, setStarts] = useState<MonthlyStarts | null>(null);
   const [trends, setTrends] = useState<Trend[]>([]);
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modality, setModality] = useState('all');
   const [industry, setIndustry] = useState(true);
   const [allReadouts, setAllReadouts] = useState(false);
 
   useEffect(() => {
-    Promise.all([supabase.rpc('us_signals'), supabase.rpc('trial_catalysts'), supabase.rpc('monthly_starts'), supabase.rpc('trends')]).then(([a, b, c, d]) => {
-      const e = a.error ?? b.error ?? c.error ?? d.error;
+    Promise.all([supabase.rpc('us_signals'), supabase.rpc('trial_catalysts'), supabase.rpc('monthly_starts'), supabase.rpc('trends'), supabase.rpc('pfm_overview')]).then(([a, b, c, d, o]) => {
+      const e = a.error ?? b.error ?? c.error ?? d.error ?? o.error;
       if (e) { setError(e.message); return; }
-      setUs(a.data as Us); setCat(b.data as Cat); setStarts(c.data as MonthlyStarts); setTrends((d.data?.trends ?? []) as Trend[]);
+      setUs(a.data as Us); setCat(b.data as Cat); setStarts(c.data as MonthlyStarts); setTrends((d.data?.trends ?? []) as Trend[]); setOverview(o.data as Overview);
     });
   }, []);
 
@@ -72,10 +74,10 @@ export function SignalsPage() {
     };
   }, [us, cat, starts, trends, modality, industry]);
 
-  if (error) return <p className="text-sm text-red-800">Signals could not load: {error}</p>;
-  if (!v || !cat) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading signals</div>;
+  if (error) return <p className="text-sm text-red-800">The overview could not load: {error}</p>;
+  if (!v || !cat || !overview) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading the overview</div>;
 
-  const up = v.mom[0], down = v.mom[v.mom.length - 1];
+  const up = v.mom[0];
   const p3due = v.due90.filter((e) => /PHASE3/.test(e.phase ?? '')).length;
 
   return (
@@ -83,7 +85,7 @@ export function SignalsPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-mono text-xs text-slate-500">U.S. · registry snapshot {cat.snapshot_week} · updated daily</p>
-          <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Signals</h1>
+          <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Overview</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <select id="signals-modality" aria-label="Modality" value={modality} onChange={(e) => setModality(e.target.value)} className="rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-sm text-slate-700">
@@ -95,15 +97,20 @@ export function SignalsPage() {
       </header>
 
       <section className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+        <Tile label="Active studies" value={overview.active_total.toLocaleString()} sub={`${overview.active_industry.toLocaleString()} industry · ${overview.industry_sponsors_active} sponsors`} />
         <Tile label="Readouts in 90 days" value={v.due90.length.toLocaleString()} sub={`${p3due} Phase 3`} gold />
         {up && <Tile label="Fastest-growing" value={pct(up.change!)} sub={`${SHORT[up.modality]} starts, year over year`} />}
-        {down && down !== up && <Tile label="Biggest decline" value={pct(down.change!)} sub={`${SHORT[down.modality]} starts, year over year`} />}
         <Tile label="New this week" value={String(v.fitsWeek)} sub={`trials that fit · ${v.announced.length} announced, not registered`} />
       </section>
 
       <section>
         <H title="Momentum" sub={`Study starts, last 12 months vs the 12 before · projected next ${AHEAD} months`} />
         <div className={stage}><MomentumChart rows={v.mom} highlight={modality} /></div>
+      </section>
+
+      <section>
+        <H title="Starts by month" sub="Last 18 months, by modality" />
+        <Ridgeline data={overview} />
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">

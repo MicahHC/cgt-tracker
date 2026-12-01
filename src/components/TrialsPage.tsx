@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, ExternalLink, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, ExternalLink, Search } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { SourceTag } from './ui/Badge';
-import { TrialStartsChart } from './charts/TrialStartsChart';
-import { RingStat } from './charts/RingStat';
 import { chartTheme, rgba } from './charts/chartTheme';
 import { PipelineGrid, type PipelineCell, type PipelineSelection } from './charts/PipelineGrid';
 import { ACTIVE, ACTIVE_STATUSES, ALL_PFM, PFM_MODALITY_ORDER, PHASE_GROUPS, phasesFor, readTrialLinkParams, clearTrialLinkParams } from '../lib/trialFilters';
@@ -74,7 +71,6 @@ export function TrialsPage() {
   };
 
   const shown = runs.find((run) => run.status === 'succeeded' || run.status === 'partial');
-  const latest = runs[0];
 
   useEffect(() => { setPage(0); }, [query, modality, phase, status, area, rareOnly, sort]);
 
@@ -142,11 +138,8 @@ export function TrialsPage() {
       <PipelineGrid cells={pipeline.cells} total={pipeline.total} selected={gridSelection} onSelect={selectFromGrid} actionHint="Select a number to list those studies" />
     </section>}
 
-    {shown && <section className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6 sm:p-8">
-      <TrialStartsChart />
-    </section>}
 
-    {shown && <section className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    {shown && <section>
       <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
@@ -175,29 +168,8 @@ export function TrialsPage() {
         </div>}
       </div>
 
-      <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
-        <h2 className="text-base font-medium text-slate-900">Snapshot</h2>
-        <div className="mt-5 flex items-center gap-6">
-          <RingStat value={inScopeTotal} total={mix.reduce((n, m) => n + m.count, 0)} label="in PFM modalities" />
-          <div>
-            <div className="kpi-figure font-mono text-4xl tabular-nums tracking-[-0.02em] text-slate-900">{shown.studies_stored.toLocaleString()}</div>
-            <div className="mt-1 text-sm text-slate-600">studies captured, {shown.snapshot_week}</div>
-          </div>
-        </div>
-        <dl className="mt-5 divide-y divide-slate-900/[0.06] border-t border-slate-900/[0.06]">
-          <div className="flex items-baseline justify-between gap-4 py-3"><dt className="text-sm text-slate-600">Coverage</dt><dd className={`text-right text-sm ${shown.coverage_status === 'complete' ? 'text-slate-900' : 'text-amber-800'}`}>{shown.coverage_status === 'complete' ? 'Complete, every query fully paged' : 'Partial, counts are a floor'}</dd></div>
-          <div className="flex items-baseline justify-between gap-4 py-3"><dt className="text-sm text-slate-600">Source</dt><dd><SourceTag href="https://clinicaltrials.gov">ClinicalTrials.gov</SourceTag></dd></div>
-        </dl>
-      </div>
     </section>}
 
-    {shown && (shown.coverage_status !== 'complete' || (latest && latest.snapshot_week !== shown.snapshot_week)) && <div role="status" className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-      <div>
-        {shown.coverage_status !== 'complete' && <p>This snapshot is partial{shown.error ? `: ${shown.error}` : ''}. Counts below are a floor, not the full market.</p>}
-        {latest && latest.snapshot_week !== shown.snapshot_week && <p>The latest run ({latest.snapshot_week}) is {latest.status}; showing {shown.snapshot_week} instead.</p>}
-      </div>
-    </div>}
 
     {shown && <section id="trial-list" className="scroll-mt-6 rounded-2xl border border-slate-900/[0.08] bg-white">
       <div className="flex flex-wrap gap-3 border-b border-slate-900/[0.08] p-4">

@@ -6,21 +6,18 @@ import { AssetEditForm } from './components/AssetEditForm';
 import { Companies } from './components/Companies';
 import { WeeklyBriefPage } from './components/WeeklyBriefPage';
 import { AdminPage } from './components/AdminPage';
-import { MarketDemandPage } from './components/MarketDemandPage';
 import { TrialsPage } from './components/TrialsPage';
-import { LandscapePage } from './components/LandscapePage';
-import { SignalsPage } from './components/SignalsPage';
+import { OverviewPage } from './components/OverviewPage';
 import { OusPage } from './components/OusPage';
 import { Login, SetPassword } from './components/Login';
 import { useAuth } from './contexts/AuthContext';
 
 function initialPage(): PageKey {
   const requested = new URLSearchParams(window.location.search).get('view');
-  const pages: PageKey[] = ['landscape', 'weeklybrief', 'signals', 'trials', 'marketintelligence', 'companies', 'assets', 'ous', 'admin'];
+  const pages: PageKey[] = ['overview', 'weeklybrief', 'trials', 'companies', 'assets', 'ous', 'admin'];
   if (pages.includes(requested as PageKey)) return requested as PageKey;
-  // Trends and Upcoming catalysts are now part of Signals.
-  if (requested === 'trends' || requested === 'catalysts') return 'signals';
-  return 'landscape';
+  // Landscape, Signals, Market intelligence, Trends and Catalysts are now one Overview.
+  return 'overview';
 }
 
 // Everything sits behind sign-in. A follow-up from an invite or reset link
@@ -56,7 +53,7 @@ function Workspace() {
   function navigate(p: PageKey) {
     setPage(p);
     const url = new URL(window.location.href);
-    if (p === 'landscape') url.searchParams.delete('view');
+    if (p === 'overview') url.searchParams.delete('view');
     else url.searchParams.set('view', p);
     window.history.replaceState({}, '', url);
     setOpenAssetId(null);
@@ -86,16 +83,14 @@ function Workspace() {
       );
     }
     switch (page) {
-      case 'landscape': return <LandscapePage />;
       case 'weeklybrief': return <WeeklyBriefPage onNavigate={navigate} />;
-      case 'signals': return <SignalsPage />;
+      case 'overview': return <OverviewPage />;
       case 'ous': return <OusPage />;
       case 'trials': return <TrialsPage />;
-      case 'marketintelligence': return <MarketDemandPage />;
       case 'companies': return <Companies onOpenAsset={openAsset} canEdit={canEdit} />;
       case 'assets': return <AssetsList onOpenAsset={openAsset} onCreateAsset={() => setCreatingAsset(true)} canEdit={canEdit} />;
       case 'admin': return <AdminPage />;
-      default: return <LandscapePage />;
+      default: return <OverviewPage />;
     }
   }
 

@@ -311,8 +311,8 @@ function Funnel({ steps }: { steps: [string, number, string][] }) {
 function AlsoThisWeek({ x, onNavigate }: { x: Extras; onNavigate?: (p: PageKey) => void }) {
   const items: [string, number, PageKey][] = [
     ['Outside the U.S.', x.ous_registrations, 'ous'],
-    ['Announced, not registered', x.announced, 'signals'],
-    ['Status changes', x.status_changes, 'signals'],
+    ['Announced, not registered', x.announced, 'overview'],
+    ['Status changes', x.status_changes, 'overview'],
   ];
   return (
     <div className="grid grid-cols-3 divide-x divide-slate-900/[0.08] border-t border-slate-900/[0.08] pt-4">
