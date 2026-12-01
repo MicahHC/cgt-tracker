@@ -102,13 +102,70 @@ export function TrialsPage() {
       {shown && <div className="font-mono text-xs text-slate-500">ClinicalTrials.gov · {shown.snapshot_week}{shown.completed_at ? ` · captured ${new Date(shown.completed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}</div>}
       <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Trials</h1>
       <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">U.S. registry studies, classified against the PFM modality and therapeutic-area brief. A registry record is an observed study, not a commercialization forecast or a buyer-demand signal</p>
-      {shown && <a href="#landscape" className="mt-3 inline-flex items-center gap-1.5 text-sm text-slate-600 transition-colors hover:text-teal-800">Trial starts and modality charts <ArrowDown className="h-4 w-4" strokeWidth={1.5} /></a>}
+      {shown && <a href="#trial-list" className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-teal-800 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-900">Browse all {shown.studies_stored.toLocaleString()} studies <ArrowDown className="h-4 w-4" strokeWidth={1.5} /></a>}
     </header>
 
     {error && <div role="alert" className="rounded-lg border border-red-700/20 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
     {!shown && !error && <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-6 text-sm text-slate-600">No completed registry snapshot yet</div>}
 
-    {shown && <section id="trial-list" className="rounded-xl border border-slate-200 bg-white">
+    {shown && <section className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6 sm:p-8">
+      <TrialStartsChart />
+    </section>}
+
+    {shown && <section className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div>
+            <h2 className="text-base font-medium text-slate-900">PFM modality mix</h2>
+            <p className="mt-1 text-sm text-slate-500">{inScopeTotal.toLocaleString()} studies in the nine PFM modalities{area ? ` · ${area}` : ''}{rareOnly ? ' · rare / genetic' : ''}. Select a bar to filter the table</p>
+          </div>
+          {modality && <button onClick={() => setModality('')} className="text-sm text-slate-600 transition-colors hover:text-teal-800">Clear selection</button>}
+        </div>
+        <div className="mt-6 space-y-1">
+          {[...inScope].sort((x, y) => y.count - x.count).map((m) => {
+            const selected = modality === m.modality;
+            return (
+              <button key={m.modality} onClick={() => { setModality(selected ? '' : m.modality); if (!selected) document.getElementById('trial-list')?.scrollIntoView({ behavior: 'smooth' }); }} aria-pressed={selected}
+                className={`grid h-9 w-full grid-cols-[132px_minmax(0,1fr)_52px] sm:grid-cols-[220px_minmax(0,1fr)_64px] items-center gap-4 rounded-lg px-2 text-left transition-colors hover:bg-slate-50 ${selected ? 'bg-slate-100' : ''}`}>
+                <span className={`truncate text-sm ${selected ? 'font-medium text-slate-900' : 'text-slate-700'}`}>{m.modality}</span>
+                <span className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                  <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max((m.count / mixMax) * 100, m.count ? 1 : 0)}%`, ...barFill(selected || !modality, m.modality) }} />
+                </span>
+                <span className="text-right font-mono text-sm tabular-nums text-slate-900">{m.count.toLocaleString()}</span>
+              </button>
+            );
+          })}
+        </div>
+        {outside.length > 0 && <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-slate-900/[0.06] px-2 pt-4 text-xs text-slate-500">
+          {outside.map((m) => <button key={m.modality} onClick={() => setModality(modality === m.modality ? '' : m.modality)} className={`transition-colors hover:text-slate-900 ${modality === m.modality ? 'text-slate-900' : ''}`}>{m.modality} <span className="font-mono tabular-nums">{m.count.toLocaleString()}</span></button>)}
+        </div>}
+      </div>
+
+      <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+        <h2 className="text-base font-medium text-slate-900">Snapshot</h2>
+        <div className="mt-5 flex items-center gap-6">
+          <RingStat value={inScopeTotal} total={mix.reduce((n, m) => n + m.count, 0)} label="in PFM modalities" />
+          <div>
+            <div className="kpi-figure font-mono text-4xl tabular-nums tracking-[-0.02em] text-slate-900">{shown.studies_stored.toLocaleString()}</div>
+            <div className="mt-1 text-sm text-slate-600">studies captured, {shown.snapshot_week}</div>
+          </div>
+        </div>
+        <dl className="mt-5 divide-y divide-slate-900/[0.06] border-t border-slate-900/[0.06]">
+          <div className="flex items-baseline justify-between gap-4 py-3"><dt className="text-sm text-slate-600">Coverage</dt><dd className={`text-right text-sm ${shown.coverage_status === 'complete' ? 'text-slate-900' : 'text-amber-800'}`}>{shown.coverage_status === 'complete' ? 'Complete, every query fully paged' : 'Partial, counts are a floor'}</dd></div>
+          <div className="flex items-baseline justify-between gap-4 py-3"><dt className="text-sm text-slate-600">Source</dt><dd><SourceTag href="https://clinicaltrials.gov">ClinicalTrials.gov</SourceTag></dd></div>
+        </dl>
+      </div>
+    </section>}
+
+    {shown && (shown.coverage_status !== 'complete' || (latest && latest.snapshot_week !== shown.snapshot_week)) && <div role="status" className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+      <div>
+        {shown.coverage_status !== 'complete' && <p>This snapshot is partial{shown.error ? `: ${shown.error}` : ''}. Counts below are a floor, not the full market.</p>}
+        {latest && latest.snapshot_week !== shown.snapshot_week && <p>The latest run ({latest.snapshot_week}) is {latest.status}; showing {shown.snapshot_week} instead.</p>}
+      </div>
+    </div>}
+
+    {shown && <section id="trial-list" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap gap-3 border-b border-slate-200 p-4">
         <label className="relative min-w-[220px] flex-1">
           <span className="sr-only">Search trials</span>
@@ -159,66 +216,6 @@ export function TrialsPage() {
         </div>
       </div>
     </section>}
-
-    {shown && <h2 id="landscape" className="pt-2 text-xl font-medium tracking-[-0.01em] text-slate-900">Landscape</h2>}
-
-    {shown && <section className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6 sm:p-8">
-      <TrialStartsChart />
-    </section>}
-
-    {shown && <section className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <h2 className="text-base font-medium text-slate-900">PFM modality mix</h2>
-            <p className="mt-1 text-sm text-slate-500">{inScopeTotal.toLocaleString()} studies in the nine PFM modalities{area ? ` · ${area}` : ''}{rareOnly ? ' · rare / genetic' : ''}. Select a bar to filter the table</p>
-          </div>
-          {modality && <button onClick={() => setModality('')} className="text-sm text-slate-600 transition-colors hover:text-teal-800">Clear selection</button>}
-        </div>
-        <div className="mt-6 space-y-1">
-          {[...inScope].sort((x, y) => y.count - x.count).map((m) => {
-            const selected = modality === m.modality;
-            return (
-              <button key={m.modality} onClick={() => setModality(selected ? '' : m.modality)} aria-pressed={selected}
-                className={`grid h-9 w-full grid-cols-[132px_minmax(0,1fr)_52px] sm:grid-cols-[220px_minmax(0,1fr)_64px] items-center gap-4 rounded-lg px-2 text-left transition-colors hover:bg-slate-50 ${selected ? 'bg-slate-100' : ''}`}>
-                <span className={`truncate text-sm ${selected ? 'font-medium text-slate-900' : 'text-slate-700'}`}>{m.modality}</span>
-                <span className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                  <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max((m.count / mixMax) * 100, m.count ? 1 : 0)}%`, ...barFill(selected || !modality, m.modality) }} />
-                </span>
-                <span className="text-right font-mono text-sm tabular-nums text-slate-900">{m.count.toLocaleString()}</span>
-              </button>
-            );
-          })}
-        </div>
-        {outside.length > 0 && <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-slate-900/[0.06] px-2 pt-4 text-xs text-slate-500">
-          {outside.map((m) => <button key={m.modality} onClick={() => setModality(modality === m.modality ? '' : m.modality)} className={`transition-colors hover:text-slate-900 ${modality === m.modality ? 'text-slate-900' : ''}`}>{m.modality} <span className="font-mono tabular-nums">{m.count.toLocaleString()}</span></button>)}
-        </div>}
-      </div>
-
-      <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">
-        <h2 className="text-base font-medium text-slate-900">Snapshot</h2>
-        <div className="mt-5 flex items-center gap-6">
-          <RingStat value={inScopeTotal} total={mix.reduce((n, m) => n + m.count, 0)} label="in PFM modalities" />
-          <div>
-            <div className="kpi-figure font-mono text-4xl tabular-nums tracking-[-0.02em] text-slate-900">{shown.studies_stored.toLocaleString()}</div>
-            <div className="mt-1 text-sm text-slate-600">studies captured, {shown.snapshot_week}</div>
-          </div>
-        </div>
-        <dl className="mt-5 divide-y divide-slate-900/[0.06] border-t border-slate-900/[0.06]">
-          <div className="flex items-baseline justify-between gap-4 py-3"><dt className="text-sm text-slate-600">Coverage</dt><dd className={`text-right text-sm ${shown.coverage_status === 'complete' ? 'text-slate-900' : 'text-amber-800'}`}>{shown.coverage_status === 'complete' ? 'Complete, every query fully paged' : 'Partial, counts are a floor'}</dd></div>
-          <div className="flex items-baseline justify-between gap-4 py-3"><dt className="text-sm text-slate-600">Source</dt><dd><SourceTag href="https://clinicaltrials.gov">ClinicalTrials.gov</SourceTag></dd></div>
-        </dl>
-      </div>
-    </section>}
-
-    {shown && (shown.coverage_status !== 'complete' || (latest && latest.snapshot_week !== shown.snapshot_week)) && <div role="status" className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-      <div>
-        {shown.coverage_status !== 'complete' && <p>This snapshot is partial{shown.error ? `: ${shown.error}` : ''}. Counts below are a floor, not the full market.</p>}
-        {latest && latest.snapshot_week !== shown.snapshot_week && <p>The latest run ({latest.snapshot_week}) is {latest.status}; showing {shown.snapshot_week} instead.</p>}
-      </div>
-    </div>}
-
   </div>;
 }
 

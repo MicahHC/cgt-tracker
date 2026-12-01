@@ -16,9 +16,9 @@ as $$
     order by snapshot_week desc limit 1
   ),
   b as (
-    select date_trunc('month', now())::date as cur,
-           (date_trunc('month', now()) - interval '12 months')::date as last12,
-           (date_trunc('month', now()) - interval '24 months')::date as prior12
+    select date_trunc('month', now() at time zone 'America/New_York')::date as cur,
+           (date_trunc('month', now() at time zone 'America/New_York') - interval '12 months')::date as last12,
+           (date_trunc('month', now() at time zone 'America/New_York') - interval '24 months')::date as prior12
   ),
   s as (
     select t.* from cgt_trial_market_snapshots t join run r on r.snapshot_week = t.snapshot_week

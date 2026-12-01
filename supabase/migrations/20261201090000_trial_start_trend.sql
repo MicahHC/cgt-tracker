@@ -1,4 +1,5 @@
--- Monthly study starts from the latest complete registry snapshot, split by
+-- Monthly study starts over the last p_months full months (Eastern time; the
+-- current month is excluded), from the latest complete registry snapshot, split by
 -- PFM modality and therapeutic-area group. Read-only; feeds the Trials
 -- "Trial starts" chart. Start dates are as registered (anticipated for
 -- not-yet-recruiting studies); studies without a start date are excluded and
@@ -16,8 +17,8 @@ as $$
     order by snapshot_week desc limit 1
   ),
   bounds as (
-    select (date_trunc('month', now()) - make_interval(months => greatest(p_months, 1) - 1))::date as first_month,
-           date_trunc('month', now())::date as last_month
+    select (date_trunc('month', now() at time zone 'America/New_York') - make_interval(months => greatest(p_months, 1)))::date as first_month,
+           date_trunc('month', now() at time zone 'America/New_York')::date as last_month
   ),
   s as (
     select t.study_start_date, t.modality, coalesce(t.therapeutic_area_group, 'Other') as area
@@ -34,7 +35,7 @@ as $$
       from (
         select date_trunc('month', study_start_date)::date m, modality, area, count(*)::int n
         from s, bounds b
-        where study_start_date >= b.first_month and study_start_date < b.last_month + interval '1 month'
+        where study_start_date >= b.first_month and study_start_date < b.last_month
         group by 1, 2, 3
       ) x
     ), '[]'::jsonb)

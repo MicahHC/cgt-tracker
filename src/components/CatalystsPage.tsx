@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh';
 import { CgtAsset } from '../types/database';
 import { SEGMENTS, TIERS } from '../lib/constants';
+import { assignCommercialTier } from '../lib/scoring';
 import { CalendarClock } from 'lucide-react';
 import { SegmentBadge, TierBadge } from './ui/Badge';
 import { parseDateOnly } from '../lib/weekLabels';
@@ -35,12 +36,16 @@ export function CatalystsPage({ onOpenAsset }: Props) {
     const mapped: Row[] = ((data as any[]) || []).map(r => ({
       ...r,
       company_name: r.cgt_companies?.company_name,
+      commercial_priority_tier: assignCommercialTier(r),
     })).filter(r => r.catalyst_date && !/global launch|source review/i.test(r.key_upcoming_catalyst || ''));
     setRows(mapped);
     setLoading(false);
   }
 
+  // Count from the start of today so a catalyst dated today is still upcoming
+  // (the Dashboard uses the same rule).
   const now = new Date();
+  now.setHours(0, 0, 0, 0);
   const cutoff = new Date(now);
   if (horizon === '6') cutoff.setMonth(cutoff.getMonth() + 6);
   else if (horizon === '12') cutoff.setMonth(cutoff.getMonth() + 12);
@@ -90,8 +95,8 @@ export function CatalystsPage({ onOpenAsset }: Props) {
           {SEGMENTS.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <select value={tier} onChange={e => setTier(e.target.value)} className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-          <option value="all">All commercial tiers</option>
-          {TIERS.map(t => <option key={t} value={t}>{t}</option>)}
+          <option value="all">All priorities</option>
+          {TIERS.map(t => <option key={t} value={t}>{t === 'Tier 1' ? 'Priority 1' : t === 'Tier 2' ? 'Priority 2' : t}</option>)}
         </select>
       </div>
 

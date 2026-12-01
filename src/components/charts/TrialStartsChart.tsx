@@ -5,7 +5,7 @@ import { EChart } from './EChart';
 import { axisBase, chartTheme, reducedMotion, rgba, tooltipBase, vGrad, type TooltipParam } from './chartTheme';
 
 type Row = { m: string; mod: string; area: string; n: number };
-type Trend = { snapshot_week: string; total: number; with_start: number; rows: Row[] };
+type Trend = { snapshot_week: string; first_month: string; last_month: string; total: number; with_start: number; rows: Row[] };
 type Layer = { name: string; color: string; group: string; data: number[] };
 
 // The nine PFM modalities, grouped into three families so twelve-plus lines
@@ -44,31 +44,27 @@ export function TrialStartsChart() {
   const chart = useRef<ECharts | null>(null);
 
   useEffect(() => {
-    supabase.rpc('trial_start_trend', { p_months: 25 }).then(({ data, error: e }) => {
+    supabase.rpc('trial_start_trend', { p_months: 24 }).then(({ data, error: e }) => {
       if (e) setError(e.message); else setTrend(data as Trend);
     });
   }, []);
 
   const t = chartTheme();
 
-  // 24 full months: the function includes the current month, which is still
-  // filling in, so it is dropped here.
+  // The database sets the window (the last 24 full months, Eastern time), so
+  // this chart and Market Intelligence always cover the same months.
   const months = useMemo(() => {
     if (!trend) return [] as string[];
-    const all = Array.from(new Set(trend.rows.map((r) => r.m))).sort();
-    const now = new Date();
-    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const first = all[0];
-    if (!first) return [];
     const out: string[] = [];
-    const [y0, m0] = first.split('-').map(Number);
-    for (let i = 0; ; i++) {
+    const [y0, m0] = trend.first_month.split('-').map(Number);
+    const end = trend.last_month.slice(0, 7);
+    for (let i = 0; i < 60; i++) {
       const d = new Date(Date.UTC(y0, m0 - 1 + i, 1));
       const ym = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-      if (ym >= current) break;
+      if (ym >= end) break;
       out.push(ym);
     }
-    return out.slice(-24);
+    return out;
   }, [trend]);
 
   const layers: Layer[] = useMemo(() => {

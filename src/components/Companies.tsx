@@ -94,8 +94,8 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
       c.company_name.toLowerCase().includes(search.toLowerCase()) ||
       (c.parent_company || '').toLowerCase().includes(search.toLowerCase())
     )) return false;
-    if (segmentFilter === 'Late Stage' && r.topTier !== 'Tier 1' && r.topTier !== 'Tier 2') return false;
-    if (segmentFilter !== 'all' && segmentFilter !== 'Late Stage' && r.topSegment !== segmentFilter) return false;
+    if (segmentFilter === 'launch24' && r.topTier !== 'Tier 1' && r.topTier !== 'Tier 2') return false;
+    if (segmentFilter !== 'all' && segmentFilter !== 'launch24' && r.topSegment !== segmentFilter) return false;
     if (tierFilter !== 'all' && r.topTier !== tierFilter) return false;
     if (phaseFilter !== 'all' && r.topPhase !== phaseFilter) return false;
     if (statusFilter === 'active' && r.anyHold) return false;
@@ -188,6 +188,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
             { v: 'Late Stage', l: 'Late Stage' },
             { v: 'Early Stage', l: 'Early Stage' },
             { v: 'On-Market', l: 'On-Market' },
+            { v: 'launch24', l: 'Launch within 24 months (Priority 1-2)' },
           ]} />
           <FilterSelect value={tierFilter} onChange={setTierFilter} options={[
             { v: 'all', l: 'All priorities' },

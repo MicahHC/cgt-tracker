@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { trackerWeekLabel } from './weekLabels';
 
 const STORAGE_KEY = 'cgt.weeklyBrief.lastSeen';
 
@@ -79,7 +80,9 @@ export async function fetchLatestBriefMeta(): Promise<{
   ].filter(c => c.week && c.updatedAt) as { week: string; updatedAt: string }[];
 
   const latest = candidates.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
-  if (!latest) {
+  // The Weekly Brief opens on the current week, so the sidebar count only
+  // covers reviewed changes for that week; older weeks never show as "new".
+  if (!latest || latest.week !== trackerWeekLabel(new Date())) {
     return { latestWeek: null, changeCount: 0, scoreCount: 0, updatedAt: null, signature: null };
   }
 

@@ -15,6 +15,7 @@ import { ABM_AUDIENCE_SEGMENTS } from '../lib/constants';
 import { formatTrackerWeekLabel, getTrackerWeekRange, recentTrackerWeeks, trackerWeekLabel } from '../lib/weekLabels';
 import { directEvidenceUrl, focusAudience, focusAudiences, isEarlyToLateMove } from '../lib/weeklyBriefFocus';
 import { assessLaunch } from '../lib/commercialization';
+import { assignCommercialTier } from '../lib/scoring';
 import { loadAudiences } from '../lib/loadAudiences';
 import type { AudienceMember } from '../lib/audienceCounts';
 import { useBriefData, type BriefContent, type Segment as BriefSegment, type AccountBehavior } from './AbmEngagementBrief';
@@ -288,7 +289,8 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
       likely_us_launch_within_24_months: r.likely_us_launch_within_24_months || '',
       commercial_buildout_status: r.commercial_buildout_status || '',
       final_commercial_score: r.final_commercial_score || 0,
-      commercial_priority_tier: r.commercial_priority_tier,
+      // Same date-based rule as Assets, Companies and the Dashboard.
+      commercial_priority_tier: assignCommercialTier(r),
       key_upcoming_catalyst: r.key_upcoming_catalyst || '',
       catalyst_date: r.catalyst_date,
     }));

@@ -10,6 +10,7 @@ import { audienceCounts } from '../lib/audienceCounts';
 import { loadAudiences } from '../lib/loadAudiences';
 import { directEvidenceUrl } from '../lib/weeklyBriefFocus';
 import { parseDateOnly } from '../lib/weekLabels';
+import { assignCommercialTier } from '../lib/scoring';
 import { StageTierChart } from './charts/StageTierChart';
 import { tierSwatch } from './charts/tierColors';
 import { chartTheme } from './charts/chartTheme';
@@ -53,10 +54,13 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
         .from('cgt_change_log')
         .select('id, asset_id, field_changed, why_it_matters, created_at, change_type, source_url, cgt_assets(asset_name)')
         .like('change_type', 'human_reviewed:%')
+        .gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString())
         .order('created_at', { ascending: false })
         .limit(8),
     ]);
-    setAssets((assetData as CgtAsset[]) || []);
+    // Priority comes from the shared date-based launch rule (as on Assets,
+    // Companies and the ABM audiences), not the stored tier, which can go stale.
+    setAssets(((assetData as CgtAsset[]) || []).map(a => ({ ...a, commercial_priority_tier: assignCommercialTier(a) })));
     setCompanies((companyData as CgtCompany[]) || []);
     setCompanyCount(cCount || 0);
     setRecentChanges(((changes as any[]) || [])
@@ -81,6 +85,7 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
   const noMfg = assets.filter(a => a.no_manufacturing_pathway).length;
 
   const now = new Date();
+  now.setHours(0, 0, 0, 0);
   const sixMonths = new Date(now);
   sixMonths.setMonth(sixMonths.getMonth() + 6);
   const upcoming = assets
@@ -162,14 +167,14 @@ export function Dashboard({ onNavigate, onOpenAsset }: DashboardProps) {
 
         <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-6">
           <h2 className="text-base font-medium text-slate-900">Audience readiness</h2>
-          <p className="mt-1 text-sm text-slate-500">ABM audiences with a source-reviewed U.S. launch window</p>
+          <p className="mt-1 text-sm text-slate-500">Accounts (companies) in ABM audiences with a source-reviewed U.S. launch window, after removing clients and duplicates. The chart counts assets</p>
           {audienceError && <p role="alert" className="mt-4 text-sm text-red-700">Audience counts unavailable. <button className="underline" onClick={refreshAudiences}>Retry</button></p>}
           {!audienceError && !priorityCounts && <p className="mt-4 text-sm text-slate-500">Loading audience counts</p>}
           {!audienceError && priorityCounts && (
             <dl className="mt-4 divide-y divide-slate-900/[0.06]">
-              <AudienceMetric label="Late Stage" value={priorityCounts['Late Stage'] || 0} detail="Launch within 24 months" onClick={() => onNavigate('abmaudience')} />
-              <AudienceMetric label="Priority 1" value={priorityCounts['Priority 1'] || 0} detail="Launch within 18 months" onClick={() => onNavigate('abmaudience')} />
-              <AudienceMetric label="Priority 2" value={priorityCounts['Priority 2'] || 0} detail="Launch in 19 to 24 months" onClick={() => onNavigate('abmaudience')} />
+              <AudienceMetric label="Late Stage ABM accounts" value={priorityCounts['Late Stage'] || 0} detail="Launch within 24 months" onClick={() => onNavigate('abmaudience')} />
+              <AudienceMetric label="Priority 1 ABM accounts" value={priorityCounts['Priority 1'] || 0} detail="Launch within 18 months" onClick={() => onNavigate('abmaudience')} />
+              <AudienceMetric label="Priority 2 ABM accounts" value={priorityCounts['Priority 2'] || 0} detail="Launch in 19 to 24 months" onClick={() => onNavigate('abmaudience')} />
             </dl>
           )}
         </div>
@@ -234,7 +239,7 @@ const TIER_ORDER: { tier: Tier | null; label: string; fill: string }[] = [
   { tier: 'Watchlist', label: 'Watchlist', fill: 'bg-slate-400' },
   { tier: 'Deprioritized', label: 'Deprioritized', fill: 'bg-slate-300' },
   { tier: 'Excluded', label: 'Excluded', fill: 'bg-slate-200' },
-  { tier: null, label: 'Unscored', fill: 'bg-slate-100' },
+  { tier: null, label: 'On-Market (no launch tier)', fill: 'bg-slate-100' },
 ];
 
 function StatCard({ label, value, note, onClick, hero = false }: { label: string; value: number; note: string; onClick: () => void; hero?: boolean }) {

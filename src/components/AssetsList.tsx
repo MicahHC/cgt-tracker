@@ -20,7 +20,7 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
   const [assets, setAssets] = useState<CgtAssetWithCompany[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [segment, setSegment] = useState<'all' | Segment>('all');
+  const [segment, setSegment] = useState<'all' | 'launch24' | Segment>('all');
   const [commercialTier, setCommercialTier] = useState<'all' | Tier>('all');
   const [mfg, setMfg] = useState<string>('all');
   const [confidence, setConfidence] = useState<string>('all');
@@ -56,8 +56,10 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
         const hay = `${a.asset_name} ${a.company?.company_name || ''} ${a.lead_indication} ${a.target_indication} ${a.modality}`.toLowerCase();
         if (!hay.includes(s)) return false;
       }
-      if (segment === 'Late Stage' && a.commercial_priority_tier !== 'Tier 1' && a.commercial_priority_tier !== 'Tier 2') return false;
-      if (segment !== 'all' && segment !== 'Late Stage' && a.segment !== segment) return false;
+      // "Late Stage" is the development stage everywhere on the site; the launch
+      // audience (Priority 1-2, any stage) is its own option.
+      if (segment === 'launch24' && a.commercial_priority_tier !== 'Tier 1' && a.commercial_priority_tier !== 'Tier 2') return false;
+      if (segment !== 'all' && segment !== 'launch24' && a.segment !== segment) return false;
       if (commercialTier !== 'all' && a.commercial_priority_tier !== commercialTier) return false;
       if (mfg !== 'all' && a.manufacturing_status !== mfg) return false;
       if (confidence !== 'all' && a.confidence_level !== confidence) return false;
@@ -120,8 +122,8 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
 
         {showFilters && (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
-            <FilterSelect label="Segment" value={segment} onChange={v => setSegment(v as any)} options={['all', ...SEGMENTS]} />
-            <FilterSelect label="Commercial Tier" value={commercialTier} onChange={v => setCommercialTier(v as any)} options={['all', ...TIERS]} />
+            <FilterSelect label="Segment" value={segment} onChange={v => setSegment(v as any)} options={['all', ...SEGMENTS, 'launch24']} />
+            <FilterSelect label="Commercial priority" value={commercialTier} onChange={v => setCommercialTier(v as any)} options={['all', ...TIERS]} />
             <FilterSelect label="Manufacturing" value={mfg} onChange={setMfg} options={['all', ...MANUFACTURING_STATUSES]} />
             <FilterSelect label="Confidence" value={confidence} onChange={setConfidence} options={['all', ...CONFIDENCE_LEVELS]} />
             <FilterSelect label="Likely launch (18mo)" value={launch18} onChange={setLaunch18} options={['all', 'Yes', 'No', 'Watchlist']} />
@@ -211,12 +213,14 @@ function Th({ children, onClick, active, dir, align = 'left' }: {
   );
 }
 
+const OPTION_LABEL: Record<string, string> = { all: 'All', 'Tier 1': 'Priority 1', 'Tier 2': 'Priority 2', launch24: 'Launch within 24 months (Priority 1-2)' };
+
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: string[] }) {
   return (
     <div>
       <label className="block text-xs font-medium text-slate-600 mb-1">{label}</label>
       <select value={value} onChange={e => onChange(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">
-        {options.map(o => <option key={o} value={o}>{o === 'all' ? 'All' : o}</option>)}
+        {options.map(o => <option key={o} value={o}>{OPTION_LABEL[o] ?? o}</option>)}
       </select>
     </div>
   );

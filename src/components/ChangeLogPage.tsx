@@ -20,6 +20,8 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
   const [search, setSearch] = useState('');
   const [changeType, setChangeType] = useState<string>('all');
   const [company, setCompany] = useState<string>('all');
+  const [shown, setShown] = useState(200);
+  useEffect(() => { setShown(200); }, [search, changeType, company]);
 
   useEffect(() => { load(); }, []);
 
@@ -27,29 +29,41 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
 
   async function load() {
     setLoading(true);
-    const { data } = await supabase
-      .from('cgt_change_log')
-      .select('*, cgt_assets!inner(asset_name, company_id, cgt_companies!inner(company_name))')
-      .order('created_at', { ascending: false })
-      .limit(500);
-    const mapped: Row[] = ((data as any[]) || []).map(r => ({
-      ...r,
-      asset_name: r.cgt_assets?.asset_name,
-      company_name: r.cgt_assets?.cgt_companies?.company_name,
-    }));
-    setRows(mapped);
+    // Load the whole log in pages so counts and filters cover every change,
+    // not just the latest 500.
+    const all: Row[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data } = await supabase
+        .from('cgt_change_log')
+        .select('*, cgt_assets!inner(asset_name, company_id, cgt_companies!inner(company_name))')
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, from + 999);
+      const page = ((data as any[]) || []).map(r => ({
+        ...r,
+        asset_name: r.cgt_assets?.asset_name,
+        company_name: r.cgt_assets?.cgt_companies?.company_name,
+      }));
+      all.push(...page);
+      if (page.length < 1000) break;
+    }
+    setRows(all);
     setLoading(false);
   }
 
-  const types = useMemo(() => Array.from(new Set(rows.map(r => r.change_type).filter(Boolean))), [rows]);
-  const companies = useMemo(() => Array.from(new Set(rows.map(r => r.company_name).filter(Boolean))), [rows]);
+  // A change can carry several types ("commercial_tier_change,regulatory_update");
+  // the filter offers each type once, in words.
+  const typesOf = (r: Row) => (r.change_type || '').split(',').map(t => t.trim()).filter(Boolean);
+  const types = useMemo(() => Array.from(new Set(rows.flatMap(typesOf))).sort((a, b) => typeLabel(a).localeCompare(typeLabel(b))), [rows]);
+  const companies = useMemo(() => Array.from(new Set(rows.map(r => r.company_name).filter(Boolean))).sort((a, b) => String(a).localeCompare(String(b))), [rows]);
 
   const filtered = rows.filter(r => {
     if (search && !(`${r.asset_name} ${r.company_name} ${r.field_changed} ${r.new_value} ${r.previous_value}`).toLowerCase().includes(search.toLowerCase())) return false;
-    if (changeType !== 'all' && r.change_type !== changeType) return false;
+    if (changeType !== 'all' && !typesOf(r).includes(changeType)) return false;
     if (company !== 'all' && r.company_name !== company) return false;
     return true;
   });
+  const visible = filtered.slice(0, shown);
 
   if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
 
@@ -57,7 +71,7 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-medium text-slate-900">Change log</h1>
-        <p className="text-slate-500 text-sm mt-1">{filtered.length} of {rows.length} changes. Append-only audit trail.</p>
+        <p className="text-slate-500 text-sm mt-1">{filtered.length.toLocaleString()} of {rows.length.toLocaleString()} changes. Append-only audit trail.</p>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -67,7 +81,7 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
         </div>
         <select value={changeType} onChange={e => setChangeType(e.target.value)} className="px-3 py-2 border border-slate-300 rounded-lg bg-white">
           <option value="all">All change types</option>
-          {types.map(t => <option key={t} value={t}>{t}</option>)}
+          {types.map(t => <option key={t} value={t}>{typeLabel(t)}</option>)}
         </select>
         <select value={company} onChange={e => setCompany(e.target.value)} className="px-3 py-2 border border-slate-300 rounded-lg bg-white">
           <option value="all">All companies</option>
@@ -83,7 +97,7 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {filtered.map(r => (
+            {visible.map(r => (
               <div key={r.id} className="p-4 hover:bg-slate-50 transition-colors">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
@@ -112,11 +126,31 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
                 </div>
               </div>
             ))}
+            {filtered.length > visible.length && (
+              <div className="flex items-center justify-between gap-4 p-4 text-sm text-slate-600">
+                <span>Showing {visible.length.toLocaleString()} of {filtered.length.toLocaleString()}</span>
+                <button onClick={() => setShown(n => n + 500)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 transition-colors hover:bg-slate-50">Show 500 more</button>
+              </div>
+            )}
           </div>
         )}
       </div>
     </div>
   );
+}
+
+const TYPE_WORDS: Record<string, string> = {
+  score_delta_ge_5: 'Score change of 5+ points',
+  commercial_tier_change: 'Priority change',
+  regulatory_update: 'Regulatory update',
+  exclusion_status_change: 'Exclusion change',
+  quality_rule_correction: 'Data-quality correction',
+};
+function typeLabel(code: string): string {
+  if (TYPE_WORDS[code]) return TYPE_WORDS[code];
+  if (code.startsWith('human_reviewed:')) return `Reviewed: ${typeLabel(code.slice('human_reviewed:'.length))}`;
+  const words = code.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 const FIELD_LABELS: Record<string, string> = {
