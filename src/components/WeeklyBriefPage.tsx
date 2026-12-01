@@ -594,7 +594,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
 
   if (!week) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-10 text-center">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-10 text-center">
         <Newspaper className="w-10 h-10 text-slate-300 mx-auto mb-3" />
         <div className="text-slate-700 font-medium">No weekly briefs yet</div>
         <p className="text-sm text-slate-500 mt-1">Briefs appear after the weekly agent run completes.</p>
@@ -624,7 +624,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
         hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
       });
     }
-    return 'data not yet generated';
+    return null;
   })();
   const weekDisplay = formatTrackerWeekLabel(week);
   const isCurrentWeek = week === currentWeek;
@@ -634,7 +634,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
     <div ref={rootRef} className="prestige space-y-12" id="weekly-brief-printable">
       {/* Controls bar — excluded from print */}
       <div className="no-print flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2">
+        <div className="flex items-center gap-2 bg-white border border-slate-900/[0.08] rounded-lg px-3 py-2">
           <CalendarDays className="w-4 h-4 text-slate-500" />
           <select
             value={week}
@@ -659,7 +659,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
           <select
             value={uploadSegment}
             onChange={e => setUploadSegment(e.target.value as AbmAudienceSegment)}
-            className="text-xs font-medium bg-white border border-slate-200 rounded-lg px-2 py-2 text-slate-700 outline-none"
+            className="text-xs font-medium bg-white border border-slate-900/[0.08] rounded-lg px-2 py-2 text-slate-700 outline-none"
           >
             <option value="">Segment: auto-detect</option>
             {ABM_AUDIENCE_SEGMENTS.map(s => (
@@ -719,7 +719,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
             {showLegacyEngagement && showAudienceEngagementBrief && <HeroMetric value={audienceOnSiteCount} label="Accounts on site" sub={briefData.brief ? briefData.brief.view_window : undefined} />}
           </dl>
         )}
-        <div className="mt-4 font-mono text-xs text-slate-500">Latest data update {generatedLabel}</div>
+        <div className="mt-4 font-mono text-xs text-slate-500">{generatedLabel ? `Last updated ${generatedLabel}` : 'No updates written for this week yet'}</div>
       </header>
 
       {isCurrentWeek && (
@@ -764,7 +764,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
           <p className="text-sm text-slate-500 mt-2">Clinical stage advances and verified moves into the 24-month launch audience are shown separately. Phase 3 alone does not qualify an account for Late Stage ABM.</p>
         </header>
         {earlyLateMoves.length ? (
-          <div className="prestige-card divide-y divide-slate-100">
+          <div className="prestige-card divide-y divide-slate-900/[0.06]">
             {earlyLateMoves.map(change => (
               <div key={change.id} className="px-6 py-4">
                 <button onClick={() => onOpenAsset(change.asset_id)} className="text-sm font-medium text-slate-900 hover:text-teal-700">
@@ -813,7 +813,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
         </header>
 
           <div className="prestige-card brief-ledger overflow-hidden">
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-900/[0.06]">
               {priorityChanges.slice(0, 20).map(c => (
                 <div key={c.id} className="brief-ledger-row px-6 py-4 hover:bg-slate-50/60 transition-colors">
                   <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-6">
@@ -917,7 +917,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
             </div>
 
             <div className="prestige-card overflow-hidden">
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-900/[0.06]">
                 {topAbmAccounts.length === 0 ? (
                   <div className="px-6 py-8 text-center text-sm text-slate-400">No engaged ABM accounts in this upload.</div>
                 ) : topAbmAccounts.map(account => (
@@ -941,7 +941,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
                             </span>
                           )}
                           {account.is_client && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs border border-slate-900/10 text-amber-800">
                               <ShieldOff className="w-3 h-3" />
                               Client · Suppressed
                             </span>
@@ -963,7 +963,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                           {account.relatedAsset ? (
                             <>
-                              <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-medium">Matched: {account.relatedAsset.company_name}</span>
+                              <span className="px-2 py-0.5 rounded-md border border-slate-900/10 text-slate-700">Matched: {account.relatedAsset.company_name}</span>
                               <span className={`px-2 py-0.5 rounded-full font-medium ${tierColor(account.relatedAsset.commercial_priority_tier)}`}>
                                 {priorityLabel(account.relatedAsset.commercial_priority_tier)}
                               </span>
@@ -979,7 +979,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
                           )}
                         </div>
                         <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
-                          <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
+                          <div className="rounded-lg bg-slate-50 border border-slate-900/[0.06] px-3 py-2">
                             <div className="text-xs font-medium text-slate-400">Why</div>
                             <div className="text-sm text-slate-700 mt-1 leading-relaxed">{account.recommendation.reason}</div>
                           </div>
@@ -1029,7 +1029,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
           </header>
           {topMovers.length === 0 ? null : (
           <div className="prestige-card overflow-hidden">
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-900/[0.06]">
               {topMovers.map(s => (
                 <div key={s.id} className="flex flex-col gap-3 px-6 py-4 transition-colors hover:bg-slate-50/60 sm:flex-row sm:items-center sm:gap-4">
                   <div className="flex-1 min-w-0">
@@ -1074,7 +1074,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
             </p>
           </header>
           <div className="prestige-card overflow-hidden">
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-900/[0.06]">
               {tierChangeDetails.map(({ score: s, reason }) => (
                 <div key={s.id} className="px-6 py-4 hover:bg-slate-50/60 transition-colors">
                   <button
@@ -1095,7 +1095,7 @@ export function WeeklyBriefPage({ onOpenAsset }: Props) {
                     )}
                   </div>
                   <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
+                    <div className="rounded-lg bg-slate-50 border border-slate-900/[0.06] px-3 py-2">
                       <div className="text-xs font-medium text-slate-400">Why it moved</div>
                       <div className="text-sm text-slate-700 mt-1 leading-relaxed">
                         {directEvidenceUrl(reason?.source_url)
@@ -1268,7 +1268,7 @@ function MiniMetric({ label, value, muted }: { label: string; value: string; mut
   return (
     <div>
       <div className="text-xs font-medium text-slate-400">{label}</div>
-      <div className={`font-mono font-medium mt-1 ${muted ? 'text-slate-400 italic text-xs' : 'text-slate-800'}`}>{value}</div>
+      <div className={`font-mono font-medium mt-1 ${muted ? 'text-slate-400 text-xs' : 'text-slate-800'}`}>{value}</div>
     </div>
   );
 }
@@ -1311,7 +1311,7 @@ interface StatProps {
 }
 function Stat({ label, value, sub }: StatProps) {
   return (
-    <div className="rounded-xl border border-slate-900/[0.08] bg-white p-5">
+    <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-5">
       <div className="text-sm text-slate-600">{label}</div>
       <div className="mt-3 font-mono text-3xl font-medium tabular-nums text-slate-900">{value.toLocaleString()}</div>
       {sub && <div className="mt-1.5 text-xs text-slate-500">{sub}</div>}
@@ -1419,10 +1419,10 @@ function EngagementBriefSection({ brief, spotlights }: { brief: { period_label: 
                     <div className="text-sm font-medium text-slate-900">{action.account}</div>
                     <div className="text-xs font-medium text-teal-700 mt-1">{action.action}</div>
                   </div>
-                  <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-500">#{action.priority}</span>
+                  <span className="rounded-full bg-slate-100 border border-slate-900/[0.08] px-2 py-0.5 text-xs font-medium text-slate-500">#{action.priority}</span>
                 </div>
                 <p className="text-sm text-slate-700 leading-relaxed mt-3">{action.why}</p>
-                <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 mt-3">
+                <div className="rounded-lg bg-slate-50 border border-slate-900/[0.06] px-3 py-2 mt-3">
                   <div className="text-xs font-medium text-slate-400">Next step</div>
                   <p className="text-sm text-slate-800 leading-relaxed mt-1">{action.next_step}</p>
                 </div>
@@ -1455,14 +1455,14 @@ function EngagementBriefSection({ brief, spotlights }: { brief: { period_label: 
       )}
 
       {c.accuracy_flags && c.accuracy_flags.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-5 py-4">
+        <div className="rounded-xl border border-slate-900/[0.08] bg-slate-50 px-5 py-4">
           <div className="flex items-center gap-2 mb-3">
             <AlertCircle className="w-4 h-4 text-slate-500" />
             <h3 className="text-xs font-medium text-slate-600">Accuracy flags</h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {c.accuracy_flags.map((f, i) => (
-              <div key={i} className="rounded-lg bg-white border border-slate-200 p-3">
+              <div key={i} className="rounded-lg bg-white border border-slate-900/[0.08] p-3">
                 <div className="text-sm font-medium text-slate-800">{f.label}</div>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">{f.detail}</p>
               </div>
@@ -1487,15 +1487,15 @@ function BriefSegmentCard({ seg }: { seg: BriefSegment }) {
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-center">
+          <div className="rounded-lg bg-slate-50 border border-slate-900/[0.06] px-3 py-2 text-center">
             <div className="text-xl font-medium text-slate-900">{seg.segment_size}</div>
             <div className="text-xs font-medium text-slate-400">In segment</div>
           </div>
-          <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-center">
+          <div className="rounded-lg bg-slate-50 border border-slate-900/[0.06] px-3 py-2 text-center">
             <div className={`text-xl font-medium ${a.ring}`}>{seg.on_site}</div>
             <div className="text-xs font-medium text-slate-400">On site</div>
           </div>
-          <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-center">
+          <div className="rounded-lg bg-slate-50 border border-slate-900/[0.06] px-3 py-2 text-center">
             <div className="text-xl font-medium text-slate-900">{seg.on_site_pct}%</div>
             <div className="text-xs font-medium text-slate-400">Rate</div>
           </div>
@@ -1582,7 +1582,7 @@ function BriefSegmentCard({ seg }: { seg: BriefSegment }) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {seg.bombora.map((t, i) => (
-                <span key={i} className="px-2 py-0.5 rounded-full text-xs bg-orange-50 text-orange-700 border border-orange-100">
+                <span key={i} className="px-2 py-0.5 rounded-md text-xs border border-slate-900/10 text-orange-800">
                   {t.topic} <span className="text-orange-400">{t.score}</span>
                 </span>
               ))}

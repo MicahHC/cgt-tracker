@@ -14,7 +14,7 @@ export function AdminPage() {
 
   if (role !== 'admin') {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-12 text-center">
         <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto mb-3" />
         <h2 className="text-lg font-medium text-slate-900 mb-1">Admin access required</h2>
         <p className="text-sm text-slate-500">You need the admin role to view this page. Ask an existing admin to promote your account.</p>
@@ -25,11 +25,11 @@ export function AdminPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-medium text-slate-900">Admin</h1>
+        <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Admin</h1>
         <p className="text-slate-500 text-sm mt-1">Data imports, user management, and scoring reference.</p>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-1.5 inline-flex gap-1">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-1.5 inline-flex gap-1">
         <TabBtn active={tab === 'import'} onClick={() => setTab('import')} icon={Upload} label="Import" />
         <TabBtn active={tab === 'users'} onClick={() => setTab('users')} icon={Users} label="Users" />
         <TabBtn active={tab === 'rubric'} onClick={() => setTab('rubric')} icon={BookOpen} label="Scoring rubric" />
@@ -81,10 +81,10 @@ function UsersPanel() {
   if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-6 w-6 border-2 border-slate-200 border-t-teal-700" /></div>;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-      <div className="px-5 py-3 border-b border-slate-200 text-sm font-medium text-slate-900">Users ({users.length})</div>
+    <div className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
+      <div className="px-5 py-3 border-b border-slate-900/[0.08] text-sm font-medium text-slate-900">Users ({users.length})</div>
       <table className="w-full text-sm">
-        <thead className="bg-slate-50 border-b border-slate-200">
+        <thead className="bg-slate-50 border-b border-slate-900/[0.08]">
           <tr>
             <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Name</th>
             <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Email</th>
@@ -93,13 +93,13 @@ function UsersPanel() {
             <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Joined</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-slate-900/[0.06]">
           {users.map(u => (
             <tr key={u.id}>
               <td className="px-4 py-3 text-slate-900 font-medium">{u.name || '—'}</td>
               <td className="px-4 py-3 text-slate-600">{u.email}</td>
               <td className="px-4 py-3">
-                <select value={u.role} onChange={e => updateRole(u.id, e.target.value)} className="px-2 py-1 text-sm border border-slate-200 rounded bg-white">
+                <select value={u.role} onChange={e => updateRole(u.id, e.target.value)} className="px-2 py-1 text-sm border border-slate-900/[0.08] rounded bg-white">
                   <option value="admin">admin</option>
                   <option value="analyst">analyst</option>
                   <option value="viewer">viewer</option>

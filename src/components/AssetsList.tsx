@@ -93,7 +93,7 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
     <div className="space-y-5">
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="text-2xl font-medium text-slate-900">Assets</h1>
+          <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Assets</h1>
           <p className="text-slate-500 mt-1">{filtered.length} of {assets.length} assets</p>
         </div>
         {canEdit && (
@@ -103,7 +103,7 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
         )}
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-4 space-y-4">
         <div className="flex gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -121,12 +121,12 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
         </div>
 
         {showFilters && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-900/[0.06]">
             <FilterSelect label="Segment" value={segment} onChange={v => setSegment(v as any)} options={['all', ...SEGMENTS, 'launch24']} />
             <FilterSelect label="Commercial priority" value={commercialTier} onChange={v => setCommercialTier(v as any)} options={['all', ...TIERS]} />
             <FilterSelect label="Manufacturing" value={mfg} onChange={setMfg} options={['all', ...MANUFACTURING_STATUSES]} />
             <FilterSelect label="Confidence" value={confidence} onChange={setConfidence} options={['all', ...CONFIDENCE_LEVELS]} />
-            <FilterSelect label="Likely launch (18mo)" value={launch18} onChange={setLaunch18} options={['all', 'Yes', 'No', 'Watchlist']} />
+            <FilterSelect label="Likely U.S. launch within 24 months" value={launch18} onChange={setLaunch18} options={['all', 'Yes', 'No', 'Watchlist']} />
             <label className="flex items-center gap-2 text-sm text-slate-700 pt-6">
               <input type="checkbox" checked={holdOnly} onChange={e => setHoldOnly(e.target.checked)} className="rounded border-slate-300 text-teal-800 focus:ring-teal-500" />
               Clinical hold only
@@ -138,10 +138,10 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
       {filtered.length === 0 ? (
         <EmptyState canEdit={canEdit} onCreate={onCreateAsset} total={assets.length} />
       ) : (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200">
+              <thead className="bg-slate-50 border-b border-slate-900/[0.08]">
                 <tr>
                   <Th onClick={() => toggleSort('name')} active={sortKey === 'name'} dir={sortDir}>Asset</Th>
                   <Th onClick={() => toggleSort('company')} active={sortKey === 'company'} dir={sortDir}>Company</Th>
@@ -152,7 +152,7 @@ export function AssetsList({ onOpenAsset, onCreateAsset, canEdit }: AssetsListPr
                   <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Flags</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-900/[0.06]">
                 {filtered.map(a => <AssetRow key={a.id} asset={a} onOpen={() => onOpenAsset(a.id)} />)}
               </tbody>
             </table>
@@ -228,7 +228,7 @@ function FilterSelect({ label, value, onChange, options }: { label: string; valu
 
 function EmptyState({ canEdit, onCreate, total }: { canEdit: boolean; onCreate: () => void; total: number }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
+    <div className="bg-white rounded-xl border border-slate-900/[0.08] p-12 text-center">
       <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4">
         <ShieldAlert className="w-8 h-8 text-slate-400" />
       </div>

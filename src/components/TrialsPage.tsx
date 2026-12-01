@@ -165,8 +165,8 @@ export function TrialsPage() {
       </div>
     </div>}
 
-    {shown && <section id="trial-list" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white">
-      <div className="flex flex-wrap gap-3 border-b border-slate-200 p-4">
+    {shown && <section id="trial-list" className="scroll-mt-6 rounded-2xl border border-slate-900/[0.08] bg-white">
+      <div className="flex flex-wrap gap-3 border-b border-slate-900/[0.08] p-4">
         <label className="relative min-w-[220px] flex-1">
           <span className="sr-only">Search trials</span>
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -180,7 +180,7 @@ export function TrialsPage() {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm">
-          <thead className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
+          <thead className="border-b border-slate-900/[0.08] text-left text-xs font-medium text-slate-500">
             <tr>
               <SortHeader label="Study" col="study_title" sort={sort} onSort={toggleSort} />
               <SortHeader label="Sponsor" col="sponsor_name" sort={sort} onSort={toggleSort} />
@@ -190,7 +190,7 @@ export function TrialsPage() {
               <SortHeader label="Start" col="study_start_date" sort={sort} onSort={toggleSort} />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-900/[0.06]">
             {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-500">Loading…</td></tr>
               : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-500">No studies match these filters.</td></tr>
               : rows.map((trial) => <tr key={trial.nct_id} className="align-top">
@@ -207,7 +207,7 @@ export function TrialsPage() {
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+      <div className="flex items-center justify-between border-t border-slate-900/[0.08] px-4 py-3 text-sm text-slate-600">
         <span>{total.toLocaleString()} {total === 1 ? 'study' : 'studies'}</span>
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Previous page" disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded-md border border-slate-300 p-1.5 disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>

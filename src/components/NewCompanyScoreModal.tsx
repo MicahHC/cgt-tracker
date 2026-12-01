@@ -96,7 +96,7 @@ export function NewCompanyScoreModal({ onCancel, onCreated }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+        <div className="sticky top-0 bg-white border-b border-slate-900/[0.08] px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-white" />
@@ -176,7 +176,7 @@ export function NewCompanyScoreModal({ onCancel, onCreated }: Props) {
           </section>
         </div>
 
-        <div className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-4 flex justify-end gap-2">
+        <div className="sticky bottom-0 bg-white border-t border-slate-900/[0.08] px-6 py-4 flex justify-end gap-2">
           <button onClick={onCancel} className="px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
             Cancel
           </button>

@@ -286,7 +286,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-6 overflow-y-auto">
       <div className="bg-slate-50 w-full max-w-7xl rounded-none sm:rounded-2xl shadow-2xl flex flex-col my-0 sm:my-auto max-h-screen sm:max-h-[95vh]">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white rounded-t-none sm:rounded-t-2xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08] bg-white rounded-t-none sm:rounded-t-2xl">
           <div className="min-w-0">
             <div className="text-xs font-medium text-teal-800">Score asset</div>
             <div className="text-lg font-medium text-slate-900 truncate">{asset.asset_name}</div>
@@ -297,7 +297,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
         </div>
 
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-[220px_1fr_340px] overflow-hidden">
-          <nav className="hidden lg:flex flex-col gap-1 p-4 border-r border-slate-200 bg-white">
+          <nav className="hidden lg:flex flex-col gap-1 p-4 border-r border-slate-900/[0.08] bg-white">
             {SECTIONS.map(s => {
               const Icon = s.icon;
               const active = activeSection === s.id;
@@ -317,13 +317,13 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
                 </button>
               );
             })}
-            <div className="mt-4 pt-4 border-t border-slate-100">
+            <div className="mt-4 pt-4 border-t border-slate-900/[0.06]">
               <WhereToCheck />
             </div>
           </nav>
 
           <div className="overflow-y-auto p-6 space-y-6">
-            <div className="lg:hidden flex gap-2 overflow-x-auto pb-2 -mx-6 px-6 border-b border-slate-200">
+            <div className="lg:hidden flex gap-2 overflow-x-auto pb-2 -mx-6 px-6 border-b border-slate-900/[0.08]">
               {SECTIONS.map(s => (
                 <button
                   key={s.id}
@@ -354,7 +354,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
             )}
 
             {activeSection === 'commercial' && (
-              <SectionCard title="Commercial Infrastructure" subtitle="Weight: 35% of commercial score">
+              <SectionCard title="Commercial infrastructure" subtitle="Weight: 35% of commercial score">
                 <ScorePicker
                   label="Commercial Infrastructure Score"
                   value={form.commercial_infrastructure_score}
@@ -375,7 +375,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
             )}
 
             {activeSection === 'market' && (
-              <SectionCard title="Market Attractiveness" subtitle="Weight: 25% of commercial readiness">
+              <SectionCard title="Market attractiveness" subtitle="Weight: 25% of commercial readiness">
                 <ScorePicker
                   label="Market Score"
                   value={form.market_attractiveness_score}
@@ -425,7 +425,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
               <SectionCard title="Sources" subtitle="Minimum 1, maximum 3. At least one Primary source is strongly recommended." icon={<Link2 className="w-4 h-4 text-teal-800" />}>
                 <div className="space-y-3">
                   {sources.map((src, i) => (
-                    <div key={i} className="grid grid-cols-1 md:grid-cols-[1fr_160px_auto] gap-2 p-3 border border-slate-200 rounded-lg bg-white">
+                    <div key={i} className="grid grid-cols-1 md:grid-cols-[1fr_160px_auto] gap-2 p-3 border border-slate-900/[0.08] rounded-lg bg-white">
                       <div className="space-y-2">
                         <input
                           type="url"
@@ -439,7 +439,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
                           value={src.title}
                           onChange={e => setSources(s => s.map((x, j) => j === i ? { ...x, title: e.target.value } : x))}
                           placeholder="Title (optional)"
-                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                          className="w-full px-3 py-2 text-sm border border-slate-900/[0.08] rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
                         />
                       </div>
                       <select
@@ -485,7 +485,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
             )}
           </div>
 
-          <aside className="hidden lg:flex flex-col border-l border-slate-200 bg-white overflow-y-auto">
+          <aside className="hidden lg:flex flex-col border-l border-slate-900/[0.08] bg-white overflow-y-auto">
             <LiveScorePanel
               commercialRaw={commercial.raw}
               commercialFinal={commercial.final}
@@ -497,7 +497,7 @@ export function ScoreAssetModal({ asset, existingSources, onClose, onSaved }: Pr
           </aside>
         </div>
 
-        <div className="border-t border-slate-200 bg-white px-6 py-4 space-y-3 rounded-b-none sm:rounded-b-2xl">
+        <div className="border-t border-slate-900/[0.08] bg-white px-6 py-4 space-y-3 rounded-b-none sm:rounded-b-2xl">
           {rationaleRequired && (
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1 flex items-center gap-1.5">
@@ -565,7 +565,7 @@ function sectionComplete(id: SectionId, ctx: { flagsSet: boolean; validSourcesCo
 
 function SectionCard({ title, subtitle, icon, children }: { title: string; subtitle?: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6">
+    <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6">
       <div className="flex items-start gap-2 mb-5">
         {icon}
         <div>
@@ -601,7 +601,7 @@ function ScorePicker({ label, value, onChange, rubric }: { label: string; value:
           </button>
         ))}
       </div>
-      <div className="mt-2 flex items-start gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
+      <div className="mt-2 flex items-start gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-900/[0.06] rounded-lg px-3 py-2">
         <BookOpen className="w-3.5 h-3.5 mt-0.5 text-slate-400 flex-shrink-0" />
         <div><span className="font-medium text-slate-700">{value} — </span>{rubric[value]}</div>
       </div>
@@ -611,7 +611,7 @@ function ScorePicker({ label, value, onChange, rubric }: { label: string; value:
 
 function FlagRow({ label, caption, value, onChange }: { label: string; caption: string; value: FlagValue; onChange: (v: FlagValue) => void }) {
   return (
-    <div className="flex items-center justify-between gap-4 p-3 border border-slate-200 rounded-lg bg-white">
+    <div className="flex items-center justify-between gap-4 p-3 border border-slate-900/[0.08] rounded-lg bg-white">
       <div className="min-w-0">
         <div className="text-sm font-medium text-slate-900">{label}</div>
         <div className="text-xs text-slate-500">{caption}</div>
@@ -696,7 +696,7 @@ function LiveScorePanel({
       <div>
         <div className="text-xs font-medium text-slate-500 mb-2">Live scoring</div>
         <ScoreBlock
-          title="Commercial Readiness"
+          title="Commercial readiness"
           final={commercialFinal}
           raw={commercialRaw}
           tier={commercialTier}
@@ -708,7 +708,7 @@ function LiveScorePanel({
         />
       </div>
 
-      <div className="border-t border-slate-100 pt-4">
+      <div className="border-t border-slate-900/[0.06] pt-4">
         <div className="text-xs font-medium text-slate-500 mb-2">Tier thresholds</div>
         <ThresholdRow label="Tier 1" range="80+" className={tierColor('Tier 1')} />
         <ThresholdRow label="Tier 2" range="65-79" className={tierColor('Tier 2')} />
@@ -723,7 +723,7 @@ function ScoreBlock({ title, final, raw, tier, tierClass, caps, delta, showRaw, 
   title: string; final: number; raw: number; tier: any; tierClass: string; caps: string[]; delta: number; showRaw: boolean; noteIfNull: string | null;
 }) {
   return (
-    <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
+    <div className="bg-slate-50 rounded-xl border border-slate-900/[0.08] p-4">
       <div className="flex items-center justify-between mb-2">
         <div className="text-xs font-medium text-slate-700">{title}</div>
         <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full border ${tierClass}`}>
@@ -749,7 +749,7 @@ function ScoreBlock({ title, final, raw, tier, tierClass, caps, delta, showRaw, 
           ))}
         </div>
       )}
-      {noteIfNull && <div className="mt-2 text-xs text-slate-500 italic">{noteIfNull}</div>}
+      {noteIfNull && <div className="mt-2 text-xs text-slate-500">{noteIfNull}</div>}
     </div>
   );
 }

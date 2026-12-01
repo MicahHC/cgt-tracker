@@ -1,10 +1,11 @@
+import { parseDateOnly } from '../lib/weekLabels';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh';
 import { CgtAsset, CgtAssetSource, CgtChangeLog, CgtCompany, CgtScoreHistory } from '../types/database';
 import { useAuth } from '../contexts/AuthContext';
 import { computeAllScores } from '../lib/scoring';
-import { ArrowLeft, Pencil, Lock, Unlock, Package, Building2, ShieldAlert, CalendarClock, Gauge } from 'lucide-react';
+import { ArrowLeft, Pencil, Lock, Unlock, Building2, ShieldAlert, Gauge } from 'lucide-react';
 import { SegmentBadge, TierBadge, ConfidenceBadge, FlagBadge } from './ui/Badge';
 import { AssetEditForm } from './AssetEditForm';
 import { AssetSources } from './AssetSources';
@@ -130,14 +131,11 @@ export function AssetDetail({ assetId, onBack }: Props) {
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
+      <div className="bg-white rounded-2xl border border-slate-900/[0.08] p-6">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-teal-100 flex items-center justify-center flex-shrink-0">
-            <Package className="w-5 h-5 text-teal-700" />
-          </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-medium text-slate-900">{asset.asset_name}</h1>
+              <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">{asset.asset_name}</h1>
               <SegmentBadge segment={asset.segment} />
               {asset.last_reviewed_at && <ConfidenceBadge level={asset.confidence_level} />}
             </div>
@@ -158,57 +156,57 @@ export function AssetDetail({ assetId, onBack }: Props) {
 
       <div className="grid grid-cols-1 gap-6">
         <ScoreCard
-          title="Commercial Readiness"
-          subtitle="40% Reg / 35% Infra / 25% Market"
+          title="Commercial readiness"
+          subtitle="Weighted 40% regulatory, 35% infrastructure, 25% market"
           raw={breakdown.rawCommercial}
           final={breakdown.finalCommercial}
           caps={breakdown.caps}
           tier={breakdown.commercialTier}
           inputs={[
             { label: 'Regulatory', value: asset.regulatory_score },
-            { label: 'Commercial Infra', value: asset.commercial_infrastructure_score },
+            { label: 'Commercial infrastructure', value: asset.commercial_infrastructure_score },
             { label: 'Market', value: asset.market_attractiveness_score },
           ]}
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Section title="Clinical & Regulatory">
+        <Section title="Clinical and regulatory">
           <Field label="Phase / regulatory status" value={asset.phase_regulatory_status} />
           <Field label="Filing status" value={asset.filing_status} />
           <Field label="FDA designations" value={asset.fda_designations} />
-          <Field label="PDUFA date" value={asset.pdufa_date} />
+          <Field label="PDUFA date" value={formatDay(asset.pdufa_date)} />
           <Field label="ClinicalTrials.gov ID" value={asset.clinicaltrials_gov_id} />
           <Field label="Clinical risk notes" value={asset.regulatory_clinical_risk_notes} multiline />
         </Section>
 
-        <Section title="Commercial & Launch">
-          <Field label="US commercialization window" value={asset.us_commercialization_window} />
-          <Field label="Likely US launch within 18 months" value={asset.likely_us_launch_within_24_months} />
+        <Section title="Commercial and launch">
+          <Field label="U.S. commercialization window" value={asset.us_commercialization_window} />
+          <Field label="Likely U.S. launch within 24 months" value={asset.likely_us_launch_within_24_months} />
           <Field label="Commercial buildout" value={asset.commercial_buildout_status} />
           <Field label="Distribution model" value={asset.distribution_model} />
           <Field label="Treatment network" value={asset.treatment_network_status} />
           <Field label="Commercial readiness signals" value={asset.commercial_readiness_signals} multiline />
         </Section>
 
-        <Section title="Manufacturing & CMC">
+        <Section title="Manufacturing and CMC">
           <Field label="Manufacturing status" value={asset.manufacturing_status} />
           <Field label="Manufacturing pathway" value={asset.manufacturing_pathway} />
           <Field label="CMC risk notes" value={asset.manufacturing_cmc_risk_notes} multiline />
         </Section>
 
-        <Section title="Team & Market">
+        <Section title="Team and market">
           <Field label="Key executive hires/changes" value={asset.key_executive_hires_changes} multiline />
           <Field label="Market access complexity" value={asset.market_access_complexity_notes} multiline />
           <Field label="Latest material update" value={asset.latest_material_update} multiline />
         </Section>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 className="font-medium text-slate-900 mb-3 flex items-center gap-2"><CalendarClock className="w-4 h-4 text-teal-800" /> Upcoming catalyst</h2>
+      <div className="bg-white rounded-2xl border border-slate-900/[0.08] p-5">
+        <h2 className="mb-3 text-base font-medium text-slate-900">Upcoming catalyst</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Catalyst" value={asset.key_upcoming_catalyst} />
-          <Field label="Catalyst date" value={asset.catalyst_date} />
+          <Field label="Catalyst date" value={formatDay(asset.catalyst_date)} />
         </div>
       </div>
 
@@ -233,7 +231,7 @@ function ScoreCard({ title, subtitle, raw, final, caps, tier, inputs }: {
 }) {
   const capped = caps.length > 0;
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6">
+    <div className="bg-white rounded-2xl border border-slate-900/[0.08] p-6">
       <div className="flex items-start justify-between mb-4">
         <div>
           <div className="text-sm font-medium text-slate-900">{title}</div>
@@ -258,7 +256,7 @@ function ScoreCard({ title, subtitle, raw, final, caps, tier, inputs }: {
         ))}
       </div>
       {caps.length > 0 && (
-        <div className="mt-3 pt-3 border-t border-slate-100 space-y-1">
+        <div className="mt-3 pt-3 border-t border-slate-900/[0.06] space-y-1">
           {caps.map(c => (
             <div key={c} className="flex items-start gap-1.5 text-xs text-amber-700">
               <ShieldAlert className="w-3 h-3 mt-0.5 flex-shrink-0" /> {c}
@@ -272,7 +270,7 @@ function ScoreCard({ title, subtitle, raw, final, caps, tier, inputs }: {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5">
+    <div className="bg-white rounded-2xl border border-slate-900/[0.08] p-5">
       <h2 className="font-medium text-slate-900 mb-3 text-sm">{title}</h2>
       <div className="space-y-2.5">{children}</div>
     </div>
@@ -291,4 +289,10 @@ function Field({ label, value, multiline = false }: { label: string; value: stri
       )}
     </div>
   );
+}
+
+// Date-only values shown as "Dec 23, 2026", read as local dates so they do not slip a day.
+function formatDay(value: string | null | undefined): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}/.test(value)) return value ?? null;
+  return parseDateOnly(value.slice(0, 10)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }

@@ -229,7 +229,7 @@ export function ImportWizard() {
 
   if (step === 'upload') {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-5">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-8 text-center space-y-5">
         <div className="w-14 h-14 rounded-xl bg-teal-100 flex items-center justify-center mx-auto">
           <Upload className="w-6 h-6 text-teal-700" />
         </div>
@@ -253,7 +253,7 @@ export function ImportWizard() {
 
   if (step === 'map') {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6 space-y-5">
         <div className="flex items-center justify-between">
           <h2 className="font-medium text-slate-900">Map CSV columns ({rows.length} rows)</h2>
           <div>
@@ -281,7 +281,7 @@ export function ImportWizard() {
             </div>
           ))}
         </div>
-        <div className="flex justify-between pt-4 border-t border-slate-100">
+        <div className="flex justify-between pt-4 border-t border-slate-900/[0.06]">
           <button onClick={() => setStep('upload')} className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900">← Back</button>
           <button
             onClick={() => setStep('review')}
@@ -298,12 +298,12 @@ export function ImportWizard() {
   if (step === 'review') {
     const preview = rows.slice(0, 5);
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6 space-y-4">
         <h2 className="font-medium text-slate-900">Review and import</h2>
         <div className="text-sm text-slate-600">
           Ready to import <span className="font-medium text-slate-900">{rows.length}</span> rows as <span className="font-medium text-slate-900">{defaultSegment}</span>. Duplicates (same company + asset name) will be updated.
         </div>
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+        <div className="overflow-x-auto border border-slate-900/[0.08] rounded-lg">
           <table className="text-xs">
             <thead className="bg-slate-50">
               <tr>
@@ -313,7 +313,7 @@ export function ImportWizard() {
                 <th className="px-3 py-2 text-left text-slate-600">Phase</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-900/[0.06]">
               {preview.map((r, i) => (
                 <tr key={i}>
                   <td className="px-3 py-2 text-slate-900">{r[mapping['company_name']] || '—'}</td>
@@ -324,7 +324,7 @@ export function ImportWizard() {
               ))}
             </tbody>
           </table>
-          {rows.length > 5 && <div className="px-3 py-2 text-xs text-slate-500 bg-slate-50 border-t border-slate-200">+ {rows.length - 5} more rows</div>}
+          {rows.length > 5 && <div className="px-3 py-2 text-xs text-slate-500 bg-slate-50 border-t border-slate-900/[0.08]">+ {rows.length - 5} more rows</div>}
         </div>
         <div className="flex justify-between pt-2">
           <button onClick={() => setStep('map')} className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900">← Back to mapping</button>
@@ -339,7 +339,7 @@ export function ImportWizard() {
 
   // done
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+    <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6 space-y-4">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
           <Check className="w-5 h-5 text-emerald-700" />

@@ -153,7 +153,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-medium text-slate-900">Companies</h1>
+          <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Companies</h1>
           <p className="text-slate-500 text-sm mt-1">{companies.length} companies · {assets.length} assets</p>
         </div>
         <div className="flex items-center gap-2">
@@ -169,7 +169,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-4 space-y-3">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
@@ -274,7 +274,7 @@ export function Companies({ onOpenAsset, canEdit }: Props) {
           );
         })}
         {sorted.length === 0 && (
-          <div className="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+          <div className="col-span-full bg-white rounded-xl border border-slate-900/[0.08] p-10 text-center text-sm text-slate-500">
             No companies match the current filters.
           </div>
         )}
@@ -320,14 +320,14 @@ function CompanyDetail({ company, assets, onBack, onOpenAsset, canEdit, onScoreA
   return (
     <div className="space-y-5">
       <button onClick={onBack} className="text-sm text-slate-600 hover:text-slate-900">← Back to companies</button>
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-teal-100 flex items-center justify-center">
               <Building2 className="w-5 h-5 text-teal-700" />
             </div>
             <div>
-              <h1 className="text-2xl font-medium text-slate-900">{company.company_name}</h1>
+              <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">{company.company_name}</h1>
               <div className="text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-3">
                 {company.ticker && <span className="font-mono">{company.ticker}</span>}
                 {company.parent_company && <span>· Parent: {company.parent_company}</span>}
@@ -347,9 +347,9 @@ function CompanyDetail({ company, assets, onBack, onOpenAsset, canEdit, onScoreA
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-200 font-medium text-slate-900 text-sm">Linked assets ({assets.length})</div>
-        <div className="divide-y divide-slate-100">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-900/[0.08] font-medium text-slate-900 text-sm">Linked assets ({assets.length})</div>
+        <div className="divide-y divide-slate-900/[0.06]">
           {assets.length === 0 && <div className="px-5 py-8 text-sm text-slate-400 text-center">No assets for this company.</div>}
           {assets.map(a => (
             <div key={a.id} className="w-full px-5 py-3 hover:bg-slate-50 transition-colors flex items-center gap-4">
@@ -405,7 +405,7 @@ function CompanyEdit({ company, onCancel, onSaved }: { company?: CgtCompany; onC
   }
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+    <div className="bg-white rounded-xl border border-slate-900/[0.08] p-5 space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="font-medium text-slate-900">{company ? 'Edit company' : 'Add company'}</h2>
         <button onClick={onCancel} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>

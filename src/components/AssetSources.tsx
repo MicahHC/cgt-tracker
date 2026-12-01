@@ -45,7 +45,7 @@ export function AssetSources({ assetId, sources, canEdit, onChange }: Props) {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5">
+    <div className="bg-white rounded-xl border border-slate-900/[0.08] p-5">
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-medium text-slate-900">Sources ({sources.length})</h2>
         {canEdit && !adding && (
@@ -56,7 +56,7 @@ export function AssetSources({ assetId, sources, canEdit, onChange }: Props) {
       </div>
 
       {adding && (
-        <div className="mb-4 p-4 border border-slate-200 rounded-lg space-y-3 bg-slate-50">
+        <div className="mb-4 p-4 border border-slate-900/[0.08] rounded-lg space-y-3 bg-slate-50">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <input placeholder="URL *" value={form.source_url || ''} onChange={e => setForm({ ...form, source_url: e.target.value })} className="px-3 py-2 text-sm border border-slate-300 rounded-lg" />
             <input placeholder="Title" value={form.source_title || ''} onChange={e => setForm({ ...form, source_title: e.target.value })} className="px-3 py-2 text-sm border border-slate-300 rounded-lg" />
@@ -82,7 +82,7 @@ export function AssetSources({ assetId, sources, canEdit, onChange }: Props) {
       <div className="space-y-2">
         {sources.length === 0 && <div className="text-sm text-slate-400 py-4 text-center">No sources logged yet.</div>}
         {sources.map(s => (
-          <div key={s.id} className="flex items-start gap-3 py-2 border-b border-slate-100 last:border-0">
+          <div key={s.id} className="flex items-start gap-3 py-2 border-b border-slate-900/[0.06] last:border-0">
             <div className="flex-1 min-w-0">
               <a href={s.source_url} target="_blank" rel="noreferrer" className="text-sm font-medium text-teal-700 hover:underline inline-flex items-center gap-1 truncate max-w-full">
                 {s.source_title || s.source_url}

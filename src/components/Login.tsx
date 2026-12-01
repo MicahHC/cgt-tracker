@@ -23,7 +23,7 @@ export function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-teal-50/40 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <div className="flex items-center gap-3 justify-center mb-8">
           <div className="w-12 h-12 rounded-xl bg-teal-600 flex items-center justify-center">
@@ -35,8 +35,8 @@ export function Login() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-8">
-          <h1 className="text-2xl font-medium text-slate-900 mb-2">
+        <div className="bg-white rounded-2xl border border-slate-900/[0.08] p-8">
+          <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900 mb-2">
             {mode === 'signin' ? 'Sign in' : 'Create account'}
           </h1>
           <p className="text-slate-500 text-sm mb-6">

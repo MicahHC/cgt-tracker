@@ -74,12 +74,12 @@ export function CatalystsPage({ onOpenAsset }: Props) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-medium text-slate-900">Upcoming catalysts</h1>
+        <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Upcoming catalysts</h1>
         <p className="text-slate-500 text-sm mt-1">{filtered.length} catalysts in window</p>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3">
-        <div className="flex rounded-lg border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-4 flex flex-wrap gap-3">
+        <div className="flex rounded-lg border border-slate-900/[0.08] overflow-hidden">
           {(['6', '12', 'all'] as const).map(h => (
             <button
               key={h}
@@ -101,7 +101,7 @@ export function CatalystsPage({ onOpenAsset }: Props) {
       </div>
 
       {grouped.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
+        <div className="bg-white rounded-xl border border-slate-900/[0.08] p-12 text-center">
           <CalendarClock className="w-8 h-8 text-slate-300 mx-auto mb-3" />
           <div className="text-sm text-slate-500">No catalysts match your filters.</div>
         </div>
@@ -110,15 +110,15 @@ export function CatalystsPage({ onOpenAsset }: Props) {
           {grouped.map(([month, items]) => {
             const d = parseDateOnly(month + '-01');
             return (
-              <div key={month} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
+              <div key={month} className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
+                <div className="px-5 py-3 bg-slate-50 border-b border-slate-900/[0.08] flex items-center gap-2">
                   <CalendarClock className="w-4 h-4 text-teal-800" />
                   <div className="font-medium text-slate-900 text-sm">
                     {d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
                   </div>
                   <span className="ml-auto text-xs text-slate-500">{items.length} catalyst{items.length !== 1 ? 's' : ''}</span>
                 </div>
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-900/[0.06]">
                   {items.map(a => (
                     <button key={a.id} onClick={() => onOpenAsset(a.id)} className="w-full flex items-center gap-4 px-5 py-3 hover:bg-slate-50 transition-colors text-left">
                       <div className="flex-1 min-w-0">

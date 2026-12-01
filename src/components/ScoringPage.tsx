@@ -113,7 +113,7 @@ export function ScoringPage() {
       <div className="space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-medium text-slate-900 flex items-center gap-2">
+            <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900 flex items-center gap-2">
               <Gauge className="w-6 h-6 text-teal-800" />
               Scoring
             </h1>
@@ -137,7 +137,7 @@ export function ScoringPage() {
           <StatCard label="Tier 1" value={stats.tier1} tone="teal" />
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-3">
+        <div className="bg-white rounded-xl border border-slate-900/[0.08] p-3 flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -168,15 +168,15 @@ export function ScoringPage() {
           </select>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="grid grid-cols-12 gap-3 px-5 py-2.5 border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+        <div className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
+          <div className="grid grid-cols-12 gap-3 px-5 py-2.5 border-b border-slate-900/[0.08] bg-slate-50 text-xs font-medium text-slate-500">
             <div className="col-span-5">Asset</div>
             <div className="col-span-2">Segment</div>
             <div className="col-span-1 text-center">CSR</div>
             <div className="col-span-2">Tier</div>
             <div className="col-span-2 text-right">Action</div>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-900/[0.06]">
             {visible.length === 0 && (
               <div className="px-5 py-16 text-center text-sm text-slate-400">
                 No assets match your filters.

@@ -14,13 +14,13 @@ export type PageKey =
 // remain reachable by ?view= and from dashboard links.
 const NAV: { key: PageKey; label: string; icon: typeof Newspaper }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { key: 'weeklybrief', label: 'Weekly Brief', icon: Newspaper },
+  { key: 'weeklybrief', label: 'Weekly brief', icon: Newspaper },
   { key: 'trials', label: 'Trials', icon: FlaskConical },
-  { key: 'marketintelligence', label: 'Market Intelligence', icon: Radar },
+  { key: 'marketintelligence', label: 'Market intelligence', icon: Radar },
   { key: 'assets', label: 'Assets', icon: Package },
   { key: 'companies', label: 'Companies', icon: Building2 },
-  { key: 'catalysts', label: 'Upcoming Catalysts', icon: CalendarClock },
-  { key: 'changelog', label: 'Change Log', icon: ClipboardList },
+  { key: 'catalysts', label: 'Upcoming catalysts', icon: CalendarClock },
+  { key: 'changelog', label: 'Change log', icon: ClipboardList },
 ];
 
 interface LayoutProps {

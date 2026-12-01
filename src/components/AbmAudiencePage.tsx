@@ -212,7 +212,7 @@ export function AbmAudiencePage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search accounts or domains..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 bg-white"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-900/[0.08] rounded-lg focus:outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 bg-white"
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -223,7 +223,7 @@ export function AbmAudiencePage() {
             type="button"
             onClick={handleExportCsv}
             disabled={exportable.length === 0}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-teal-300 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-900/[0.08] bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-teal-300 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
             title="Download the current audience as a 6sense-ready CSV"
           >
             <Download className="w-4 h-4" />
@@ -236,13 +236,13 @@ export function AbmAudiencePage() {
       </div>
 
       <div className="prestige-card overflow-hidden">
-        <div className="px-6 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-6 py-3 bg-slate-50 border-b border-slate-900/[0.06] flex items-center justify-between">
           <span className="text-xs font-medium text-slate-500">
             {filter === 'all' ? 'All audience memberships' : filter} ({visible.length})
           </span>
           <span className="text-xs text-slate-400">Domain / Country</span>
         </div>
-        <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+        <div className="divide-y divide-slate-900/[0.06] max-h-[600px] overflow-y-auto">
           {loading && (
             <div className="px-6 py-12 text-center text-sm text-slate-400">Loading audience lists...</div>
           )}
@@ -276,12 +276,12 @@ export function AbmAudiencePage() {
                 )}
                 {member.country && <span className="text-slate-400 hidden md:inline">{member.country}</span>}
                 {member.is_client ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs border border-slate-900/10 text-amber-800">
                     <ShieldOff className="w-3 h-3" />
                     Client
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs border border-slate-900/10 text-emerald-800">
                     <ShieldCheck className="w-3 h-3" />
                     Active
                   </span>

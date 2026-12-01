@@ -111,7 +111,7 @@ function MomentumChart({ rows, window, priorWindow }: { rows: Momentum[]; window
         {growers[0] && <> {short(growers[0].modality)} grew most ({signed(growers[0].last12 - growers[0].prior12)})</>}
         {fallers[0] && <>; {short(fallers[0].modality).toLowerCase()} fell most ({signed(fallers[0].last12 - fallers[0].prior12)})</>}.
       </p>
-      <EChart option={option} className="mt-4 h-[470px]" ariaLabel={`Study starts by modality, last 12 months vs prior 12: ${rows.map((r) => `${r.modality} ${r.last12} vs ${r.prior12}`).join('; ')}`} />
+      <EChart option={option} className="mt-4 h-[472px]" ariaLabel={`Study starts by modality, last 12 months vs prior 12: ${rows.map((r) => `${r.modality} ${r.last12} vs ${r.prior12}`).join('; ')}`} />
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500">
         <span className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: t.blue[1] }} />{priorWindow}</span>
         <span className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: t.accent }} />{window}, growth</span>

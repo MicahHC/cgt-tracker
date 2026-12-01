@@ -10,7 +10,7 @@ interface Props {
 export function AssetHistory({ changes, history }: Props) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-5">
         <h2 className="font-medium text-slate-900 mb-3 flex items-center gap-2 text-sm">
           <LineChart className="w-4 h-4 text-teal-800" /> Score history
         </h2>
@@ -21,7 +21,7 @@ export function AssetHistory({ changes, history }: Props) {
             <ScoreSparkline history={history} />
             <div className="mt-3 space-y-1.5 max-h-60 overflow-y-auto">
               {history.map(h => (
-                <div key={h.id} className="flex items-center justify-between text-xs border-b border-slate-100 pb-1.5">
+                <div key={h.id} className="flex items-center justify-between text-xs border-b border-slate-900/[0.06] pb-1.5">
                   <div className="text-slate-600">
                     <span className="font-medium text-slate-900">
                       {h.week_label ? formatTrackerWeekLabel(h.week_label) : new Date(h.recorded_at).toLocaleDateString()}
@@ -37,7 +37,7 @@ export function AssetHistory({ changes, history }: Props) {
         )}
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-5">
         <h2 className="font-medium text-slate-900 mb-3 flex items-center gap-2 text-sm">
           <ClipboardList className="w-4 h-4 text-teal-800" /> Change log
         </h2>

@@ -70,11 +70,11 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-medium text-slate-900">Change log</h1>
+        <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Change log</h1>
         <p className="text-slate-500 text-sm mt-1">{filtered.length.toLocaleString()} of {rows.length.toLocaleString()} changes. Append-only audit trail.</p>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg" />
@@ -89,14 +89,14 @@ export function ChangeLogPage({ onOpenAsset }: Props) {
         </select>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-10 text-sm text-slate-400 text-center flex flex-col items-center gap-2">
             <ClipboardList className="w-8 h-8 text-slate-300" />
             No changes match your filters.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-900/[0.06]">
             {visible.map(r => (
               <div key={r.id} className="p-4 hover:bg-slate-50 transition-colors">
                 <div className="flex items-start justify-between gap-4">

@@ -407,16 +407,16 @@ export function AbmEngagementBrief() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[...c.recommended_actions].sort((a, b) => a.priority - b.priority).map(action => (
-              <div key={`${action.priority}-${action.account}`} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div key={`${action.priority}-${action.account}`} className="rounded-xl border border-slate-900/[0.08] bg-slate-50 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-sm font-medium text-slate-900">{action.account}</div>
                     <div className="text-xs font-medium text-teal-700 mt-1">{action.action}</div>
                   </div>
-                  <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-500">#{action.priority}</span>
+                  <span className="rounded-full bg-white border border-slate-900/[0.08] px-2 py-0.5 text-xs font-medium text-slate-500">#{action.priority}</span>
                 </div>
                 <p className="text-sm text-slate-700 leading-relaxed mt-3">{action.why}</p>
-                <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 mt-3">
+                <div className="rounded-lg bg-white border border-slate-900/[0.08] px-3 py-2 mt-3">
                   <div className="text-xs font-medium text-slate-400">Next step</div>
                   <p className="text-sm text-slate-800 leading-relaxed mt-1">{action.next_step}</p>
                 </div>
@@ -441,20 +441,20 @@ export function AbmEngagementBrief() {
             ))}
           </ul>
           {c.sources_note && (
-            <p className="text-xs text-slate-500 mt-4 pt-4 border-t border-slate-100">{c.sources_note}</p>
+            <p className="text-xs text-slate-500 mt-4 pt-4 border-t border-slate-900/[0.06]">{c.sources_note}</p>
           )}
         </div>
       )}
 
       {c.accuracy_flags && c.accuracy_flags.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-5 py-4">
+        <div className="rounded-xl border border-slate-900/[0.08] bg-slate-50 px-5 py-4">
           <div className="flex items-center gap-2 mb-3">
             <AlertTriangle className="w-4 h-4 text-slate-500" />
             <h3 className="text-xs font-medium text-slate-600">Accuracy flags before this goes external</h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {c.accuracy_flags.map((f, i) => (
-              <div key={i} className="rounded-lg bg-white border border-slate-200 p-3">
+              <div key={i} className="rounded-lg bg-white border border-slate-900/[0.08] p-3">
                 <div className="text-sm font-medium text-slate-800">{f.label}</div>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">{f.detail}</p>
               </div>
@@ -639,7 +639,7 @@ function SegmentCard({ seg }: { seg: Segment }) {
             </div>
             <div className="space-y-2">
               {seg.account_behaviors.map((b, i) => (
-                <div key={i} className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
+                <div key={i} className="rounded-lg bg-slate-50 border border-slate-900/[0.06] px-3 py-2">
                   <div className="text-sm font-medium text-slate-800">{b.account}</div>
                   <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{b.summary}</p>
                   <p className="text-xs font-medium text-teal-700 mt-1">{b.signal}</p>
@@ -709,7 +709,7 @@ function SegmentCard({ seg }: { seg: Segment }) {
         )}
 
         {(!seg.keywords || seg.keywords.length === 0) && seg.keyword_note && (
-          <p className="text-xs text-slate-400 italic leading-relaxed">{seg.keyword_note}</p>
+          <p className="text-xs text-slate-400 leading-relaxed">{seg.keyword_note}</p>
         )}
 
         {seg.bombora && seg.bombora.length > 0 && (
@@ -720,7 +720,7 @@ function SegmentCard({ seg }: { seg: Segment }) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {seg.bombora.map((t, i) => (
-                <span key={i} className="px-2 py-0.5 rounded-full text-xs bg-orange-50 text-orange-700 border border-orange-100">
+                <span key={i} className="px-2 py-0.5 rounded-md text-xs border border-slate-900/10 text-orange-800">
                   {t.topic} <span className="text-orange-400">·{t.score}</span>
                 </span>
               ))}
@@ -734,7 +734,7 @@ function SegmentCard({ seg }: { seg: Segment }) {
 
 function StatBox({ label, value, accent: accentColor }: { label: string; value: number | string; accent?: string }) {
   return (
-    <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2.5 text-center">
+    <div className="rounded-lg bg-slate-50 border border-slate-900/[0.06] px-3 py-2.5 text-center">
       <div className={`text-2xl font-medium ${accentColor || 'text-slate-900'}`}>{value}</div>
       <div className="text-xs font-medium text-slate-400 mt-0.5">{label}</div>
     </div>

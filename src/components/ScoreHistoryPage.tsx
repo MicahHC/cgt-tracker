@@ -50,20 +50,20 @@ export function ScoreHistoryPage({ onOpenAsset }: Props) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-medium text-slate-900">Score history</h1>
+        <h1 className="text-3xl font-medium tracking-[-0.02em] text-slate-900">Score history</h1>
         <p className="text-slate-500 text-sm mt-1">{rows.length} snapshots across {Object.keys(byAsset).length} assets. Append-only.</p>
       </div>
 
       {rows.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
+        <div className="bg-white rounded-xl border border-slate-900/[0.08] p-12 text-center">
           <LineChart className="w-8 h-8 text-slate-300 mx-auto mb-3" />
           <div className="text-sm text-slate-500">No score history recorded yet. Snapshots are written each time an asset is saved.</div>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-xl border border-slate-900/[0.08] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200">
+              <thead className="bg-slate-50 border-b border-slate-900/[0.08]">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Recorded</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-slate-600">Asset</th>
@@ -72,7 +72,7 @@ export function ScoreHistoryPage({ onOpenAsset }: Props) {
                   <th className="px-4 py-3 text-center text-xs font-medium text-slate-600">Δ vs prior</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-900/[0.06]">
                 {rows.map((r) => {
                   const assetRows = byAsset[r.asset_id];
                   const idx = assetRows.findIndex(x => x.id === r.id);

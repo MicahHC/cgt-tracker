@@ -7,7 +7,7 @@ export function RubricPanel() {
         <h2 className="font-medium text-slate-900 text-sm mb-2">Scoring formulas</h2>
         <div className="text-sm">
           <div>
-            <div className="text-xs text-teal-700 font-medium">Commercial Readiness</div>
+            <div className="text-xs text-teal-700 font-medium">Commercial readiness</div>
             <div className="mt-1 font-mono text-xs bg-white border border-teal-200 rounded p-2">
               (Regulatory × 0.40 + Commercial Infra × 0.35 + Market × 0.25) × 20
             </div>
@@ -22,9 +22,9 @@ export function RubricPanel() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Rubric title="Regulatory Score" rubric={REGULATORY_RUBRIC} />
-        <Rubric title="Commercial Infrastructure Score" rubric={COMMERCIAL_INFRA_RUBRIC} />
-        <Rubric title="Market Attractiveness Score" rubric={MARKET_ATTRACTIVENESS_RUBRIC} />
+        <Rubric title="Regulatory score" rubric={REGULATORY_RUBRIC} />
+        <Rubric title="Commercial infrastructure score" rubric={COMMERCIAL_INFRA_RUBRIC} />
+        <Rubric title="Market attractiveness score" rubric={MARKET_ATTRACTIVENESS_RUBRIC} />
       </div>
     </div>
   );
@@ -32,7 +32,7 @@ export function RubricPanel() {
 
 function Rubric({ title, rubric }: { title: string; rubric: Record<number, string> }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5">
+    <div className="bg-white rounded-xl border border-slate-900/[0.08] p-5">
       <h3 className="font-medium text-slate-900 mb-3 text-sm">{title}</h3>
       <div className="space-y-2">
         {Object.entries(rubric).sort(([a], [b]) => Number(b) - Number(a)).map(([score, desc]) => (
