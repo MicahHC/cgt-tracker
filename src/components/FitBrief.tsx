@@ -79,35 +79,31 @@ function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) 
   const p3 = leads.filter((t) => /PHASE3/.test(t.phase ?? '')).length;
   const pts = leads.reduce((a, t) => a + (t.enrollment ?? 0), 0);
   const asideReasons = Object.entries(aside.reduce<Record<string, number>>((a, t) => ({ ...a, [t.reason ?? 'acad']: (a[t.reason ?? 'acad'] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
-  const topAside = asideReasons[0] ? ASIDE[asideReasons[0][0]]?.toLowerCase() : '';
   const leadOrder = [...leads].sort((a, b) => gradeRank(a.grade) - gradeRank(b.grade) || (b.enrollment ?? 0) - (a.enrollment ?? 0));
 
   return (
     <div>
-      <header className="grid gap-8">
+      <header className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end">
         <div>
           <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-slate-500">
-            <span>U.S. only · week of {day(run.week_start)} to {day(run.week_end)}{run.complete ? '' : `, in progress through ${day(run.through_date ?? run.week_end)}`} · ClinicalTrials.gov pulled {day(run.pulled_at)}</span>
+            <span>U.S. · {day(run.week_start)} to {day(run.week_end)}{run.complete ? '' : ' (in progress)'}</span>
             {data.weeks.length > 1 && (
               <select aria-label="Choose a week" value={run.week_start} onChange={(e) => onWeek(e.target.value)} className="rounded-md border border-slate-900/10 bg-white px-2 py-1 text-xs text-slate-700">
                 {data.weeks.map((w) => <option key={w.week_start} value={w.week_start}>Week of {day(w.week_start)}{w.complete ? '' : ' (in progress)'}</option>)}
               </select>
             )}
           </div>
-          <h2 className="mt-3 max-w-[26ch] text-3xl font-medium leading-tight tracking-[-0.02em] text-slate-900">
-            <span style={{ color: GOLD }}>{leads.length} of {trials.length}</span> new U.S. registrations in the nine modalities fit Precision's profile {run.complete ? 'this week' : 'so far this week'}
-          </h2>
-          <p className="mt-3 max-w-[66ch] text-[15px] leading-6 text-slate-600">
-            {p3} of the {leads.length} are Phase 3. {caution.length} more match on modality but carry a caution signal, and {aside.length} were set aside{topAside ? `, mostly ${topAside}` : ''}.
-            {' '}{n0(run.registrations_total)} interventional trials with a U.S. site were first posted in the week; {n0(run.registrations_total - run.in_scope)} fall outside the nine modalities.
+          <h1 className="mt-3 text-3xl font-medium tracking-[-0.02em] text-slate-900">Weekly brief</h1>
+          <p className="mt-2 text-lg leading-7 text-slate-700">
+            <span className="font-medium" style={{ color: GOLD }}>{leads.length} new U.S. trials</span> fit Precision's profile{run.complete ? '' : ' so far'}
           </p>
+          <p className="mt-1 font-mono text-xs text-slate-500">{p3} in Phase 3 · {n0(pts)} planned patients{caution.length ? ` · ${caution.length} held for caution` : ''}</p>
         </div>
-        <div className="grid grid-cols-2 border-t border-slate-900/[0.08] sm:grid-cols-4">
-          <Fig l="Trials reviewed" v={n0(trials.length)} d={`of ${n0(run.registrations_total)} first posted`} />
-          <Fig l="Fit the profile" v={n0(leads.length)} d={`${p3} in Phase 3`} gold />
-          <Fig l="Held for caution" v={n0(caution.length)} d="modality fits" />
-          <Fig l="Planned patients" v={n0(pts)} d={`in the ${leads.length} that fit`} />
-        </div>
+        <Funnel steps={[
+          ['First posted with a U.S. site', run.registrations_total, '#e2e8f0'],
+          ['In the nine modalities', run.in_scope, '#94a3b8'],
+          ['Fit the profile', leads.length, GOLD],
+        ]} />
       </header>
 
       {data.week_extras && <AlsoThisWeek x={data.week_extras} onNavigate={onNavigate} />}
@@ -205,16 +201,6 @@ function gradeRank(g: string | null) {
   return /^Perfect/.test(g ?? '') ? 0 : /On profile|Good/.test(g ?? '') ? 1 : 2;
 }
 
-function Fig({ l, v, d, gold }: { l: string; v: string; d: string; gold?: boolean }) {
-  return (
-    <div className="border-slate-900/[0.08] py-4 pr-4 [&:nth-child(n+2)]:sm:border-l [&:nth-child(n+2)]:sm:pl-4">
-      <div className="truncate text-[13px] text-slate-600">{l}</div>
-      <div className="my-2 text-[32px] font-medium leading-none tracking-[-0.02em] tabular-nums" style={{ color: gold ? GOLD : undefined }}>{v}</div>
-      <div className="truncate font-mono text-xs text-slate-500">{d}</div>
-    </div>
-  );
-}
-
 function Section({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
   return <section className="mt-12"><h3 className="text-lg font-medium text-slate-900">{title}</h3><p className="mt-1 max-w-[76ch] text-sm text-slate-600">{sub}</p>{children}</section>;
 }
@@ -295,24 +281,37 @@ function Angles({ leads }: { leads: Trial[] }) {
   );
 }
 
+function Funnel({ steps }: { steps: [string, number, string][] }) {
+  const max = Math.max(1, ...steps.map(([, n]) => n));
+  return (
+    <div className="space-y-2.5" role="img" aria-label={steps.map(([l, n]) => `${l}: ${n}`).join(', ')}>
+      {steps.map(([label, n, color]) => (
+        <div key={label} className="grid grid-cols-[minmax(0,1fr)_56px] items-center gap-3">
+          <div className="relative h-8 rounded-md bg-slate-50">
+            <div className="h-full rounded-md" style={{ width: `${Math.max(2, (n / max) * 100)}%`, background: color }} />
+            <span className="absolute inset-y-0 left-3 flex items-center text-xs text-slate-700">{label}</span>
+          </div>
+          <span className="text-right font-mono text-lg tabular-nums text-slate-900">{n0(n)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function AlsoThisWeek({ x, onNavigate }: { x: Extras; onNavigate?: (p: PageKey) => void }) {
-  const items: [string, number, string, PageKey][] = [
-    ['Status changes on U.S. studies', x.status_changes, 'Recruitment opened or closed, completion dates moved, U.S. sites added', 'signals'],
-    ['Announced, not yet registered', x.announced, 'U.S. IND clearances, first dosings and trial starts from releases and filings', 'signals'],
-    ['Outside the U.S.', x.ous_registrations, 'New registrations in the nine modalities with no U.S. site, kept separate', 'ous'],
+  const items: [string, number, PageKey][] = [
+    ['outside the U.S.', x.ous_registrations, 'ous'],
+    ['announced, not yet registered', x.announced, 'signals'],
+    ['status changes', x.status_changes, 'signals'],
   ];
   return (
-    <section className="mt-12">
-      <h3 className="text-lg font-medium text-slate-900">Also this week</h3>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        {items.map(([label, n, sub, page]) => (
-          <button key={label} onClick={() => onNavigate?.(page)} className="rounded-2xl border border-slate-900/[0.08] bg-white p-5 text-left hover:border-slate-900/20">
-            <div className="text-[13px] text-slate-600">{label}</div>
-            <div className="my-2 text-[28px] font-medium leading-none tabular-nums text-slate-900">{n0(n)}</div>
-            <div className="text-xs leading-5 text-slate-500">{sub}</div>
-          </button>
-        ))}
-      </div>
-    </section>
+    <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-slate-900/[0.08] py-3 text-sm">
+      <span className="text-slate-500">Also this week</span>
+      {items.map(([label, n, page]) => (
+        <button key={label} onClick={() => onNavigate?.(page)} className={`hover:text-teal-800 ${n ? 'text-slate-800' : 'text-slate-400'}`}>
+          <b className="font-mono font-medium tabular-nums">{n0(n)}</b> {label} →
+        </button>
+      ))}
+    </div>
   );
 }

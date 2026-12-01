@@ -4,22 +4,22 @@ import { AssetsList } from './components/AssetsList';
 import { AssetDetail } from './components/AssetDetail';
 import { AssetEditForm } from './components/AssetEditForm';
 import { Companies } from './components/Companies';
-import { CatalystsPage } from './components/CatalystsPage';
 import { WeeklyBriefPage } from './components/WeeklyBriefPage';
 import { AdminPage } from './components/AdminPage';
 import { MarketDemandPage } from './components/MarketDemandPage';
 import { TrialsPage } from './components/TrialsPage';
 import { LandscapePage } from './components/LandscapePage';
 import { SignalsPage } from './components/SignalsPage';
-import { TrendsPage } from './components/TrendsPage';
 import { OusPage } from './components/OusPage';
 import { Login, SetPassword } from './components/Login';
 import { useAuth } from './contexts/AuthContext';
 
 function initialPage(): PageKey {
   const requested = new URLSearchParams(window.location.search).get('view');
-  const pages: PageKey[] = ['landscape', 'weeklybrief', 'signals', 'trends', 'trials', 'marketintelligence', 'companies', 'assets', 'catalysts', 'ous', 'admin'];
+  const pages: PageKey[] = ['landscape', 'weeklybrief', 'signals', 'trials', 'marketintelligence', 'companies', 'assets', 'ous', 'admin'];
   if (pages.includes(requested as PageKey)) return requested as PageKey;
+  // Trends and Upcoming catalysts are now part of Signals.
+  if (requested === 'trends' || requested === 'catalysts') return 'signals';
   return 'landscape';
 }
 
@@ -89,13 +89,11 @@ function Workspace() {
       case 'landscape': return <LandscapePage />;
       case 'weeklybrief': return <WeeklyBriefPage onNavigate={navigate} />;
       case 'signals': return <SignalsPage />;
-      case 'trends': return <TrendsPage />;
       case 'ous': return <OusPage />;
       case 'trials': return <TrialsPage />;
       case 'marketintelligence': return <MarketDemandPage />;
       case 'companies': return <Companies onOpenAsset={openAsset} canEdit={canEdit} />;
       case 'assets': return <AssetsList onOpenAsset={openAsset} onCreateAsset={() => setCreatingAsset(true)} canEdit={canEdit} />;
-      case 'catalysts': return <CatalystsPage />;
       case 'admin': return <AdminPage />;
       default: return <LandscapePage />;
     }

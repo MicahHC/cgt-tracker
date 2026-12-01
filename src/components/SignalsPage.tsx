@@ -1,178 +1,279 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ExternalLink, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { EVENT_LABEL, EVENT_STAGE, PFM_MODALITIES, dayLabel, phaseLabel, precisionStage, statusLabel } from '../lib/trials';
+import { EVENT_LABEL, PFM_MODALITIES, dayLabel, phaseLabel, statusLabel } from '../lib/trials';
+import { AHEAD, momentum, type MonthlyStarts } from '../lib/projection';
 
-// U.S. signals, refreshed daily: announcements that have not reached the
-// registry yet, new U.S. registrations, and status changes on studies with a
-// U.S. site. Everything here is U.S. only; the rest is on Outside the U.S.
+// Signals: what is moving in U.S. trials in the nine modalities, on one page.
+// Takeaways first, then momentum, what is coming up, what is new, and the
+// running list of trends. Method notes sit at the bottom.
 
-type News = {
-  id: number; source: string; url: string; published_at: string; title: string; company: string | null; event_type: string; modality: string;
-  region_basis: string | null; nct_ids: string[]; linked_nct: string | null; link_status: 'announced' | 'registered'; matched_by: string | null;
-  known_sponsor: boolean; excerpt: string | null; kind: string;
-};
-type Reg = {
-  nct_id: string; first_posted: string; study_title: string; sponsor_name: string; sponsor_class: string | null; phase: string | null; modality: string;
-  disposition: 'lead' | 'caution' | 'aside'; grade: string | null; enrollment: number | null; us_site_count: number | null; source_url: string | null;
-};
-type Change = {
-  id: number; detected_on: string; nct_id: string; change_type: 'status' | 'completion_date' | 'us_sites'; old_value: string | null; new_value: string | null;
-  study_title: string; sponsor_name: string; sponsor_class: string | null; modality: string | null; phase: string | null; source_url: string | null;
-};
-type Data = { today: string; news: News[]; registrations: Reg[]; changes: Change[]; last_runs: { registry: string | null; changes: string | null; news: string | null } };
+type News = { id: number; url: string; published_at: string; title: string; company: string | null; event_type: string; modality: string; link_status: string; linked_nct: string | null; kind: string };
+type Reg = { nct_id: string; first_posted: string; sponsor_name: string; sponsor_class: string | null; phase: string | null; modality: string; disposition: string; study_title: string; source_url: string | null };
+type Change = { id: number; detected_on: string; nct_id: string; change_type: string; old_value: string | null; new_value: string | null; sponsor_name: string; sponsor_class: string | null; modality: string | null; source_url: string | null };
+type Us = { today: string; news: News[]; registrations: Reg[]; changes: Change[] };
+type Event = { kind: 'completion' | 'start'; date: string; nct_id: string; study_title: string; sponsor_name: string; sponsor_class: string | null; modality: string; phase: string | null; source_url: string | null };
+type Cat = { snapshot_week: string; today: string; events: Event[] };
+type Trend = { trend_key: string; statement: string; direction: string; change_pct: number | null; modality: string | null; weeks: number };
 
-const DISP = { lead: ['Fits the profile', 'bg-[#a27c08] text-white'], caution: ['Held for caution', 'text-[#8a6a06] shadow-[inset_0_0_0_1px_#a27c08]'], aside: ['Set aside', 'bg-slate-100 text-slate-500'] } as const;
-const card = 'rounded-xl border border-slate-900/[0.08] bg-white';
+const GOLD = '#a27c08', SLATE = '#94a3b8', LIGHT = '#e2e8f0';
+const SHORT: Record<string, string> = {
+  'Cell therapy': 'Cell therapy', 'AAV & viral vector gene therapy': 'Gene therapy', Radiopharmaceutical: 'Radiopharmaceuticals',
+  'Checkpoint inhibitor / IO': 'Immuno-oncology', 'Antibody-drug conjugate': 'ADCs', 'mAb & large-molecule biologic': 'mAbs & biologics',
+  'Small molecule targeted therapy': 'Small molecules', Biosimilar: 'Biosimilars', 'Peptide & oligonucleotide': 'Peptides & oligos',
+};
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const card = 'rounded-2xl border border-slate-900/[0.08] bg-white p-5';
+const pct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
 export function SignalsPage() {
-  const [data, setData] = useState<Data | null>(null);
+  const [us, setUs] = useState<Us | null>(null);
+  const [cat, setCat] = useState<Cat | null>(null);
+  const [starts, setStarts] = useState<MonthlyStarts | null>(null);
+  const [trends, setTrends] = useState<Trend[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [modality, setModality] = useState('all');
   const [industry, setIndustry] = useState(true);
+  const [allReadouts, setAllReadouts] = useState(false);
 
   useEffect(() => {
-    supabase.rpc('us_signals').then(({ data: d, error: e }) => { if (e) setError(e.message); else setData(d as Data); });
+    Promise.all([supabase.rpc('us_signals'), supabase.rpc('trial_catalysts'), supabase.rpc('monthly_starts'), supabase.rpc('trends')]).then(([a, b, c, d]) => {
+      const e = a.error ?? b.error ?? c.error ?? d.error;
+      if (e) { setError(e.message); return; }
+      setUs(a.data as Us); setCat(b.data as Cat); setStarts(c.data as MonthlyStarts); setTrends((d.data?.trends ?? []) as Trend[]);
+    });
   }, []);
 
-  const f = useMemo(() => {
-    if (!data) return null;
-    const mod = <T extends { modality: string | null }>(x: T) => modality === 'all' || x.modality === modality;
+  const v = useMemo(() => {
+    if (!us || !cat || !starts) return null;
+    const m = <T extends { modality: string | null }>(x: T) => modality === 'all' || x.modality === modality;
     const ind = <T extends { sponsor_class: string | null }>(x: T) => !industry || x.sponsor_class === 'INDUSTRY';
+    const today = cat.today, week = addDays(today, -7);
+    const events = cat.events.filter((e) => m(e) && ind(e));
+    const completions = events.filter((e) => e.kind === 'completion');
+    const mom = PFM_MODALITIES.map((x) => momentum(x, starts)).filter((x) => x.change !== null).sort((a, b) => (b.change ?? 0) - (a.change ?? 0));
+    const regs = us.registrations.filter((r) => m(r) && ind(r));
     return {
-      announced: data.news.filter((n) => n.link_status === 'announced' && mod(n)),
-      registered: data.news.filter((n) => n.link_status === 'registered' && mod(n)),
-      regs: data.registrations.filter((r) => mod(r) && ind(r)),
-      changes: data.changes.filter((c) => mod(c) && ind(c)),
+      today, mom, completions,
+      due90: completions.filter((e) => e.date < addDays(today, 90)),
+      byMonth: Array.from({ length: 12 }, (_, k) => {
+        const d = new Date(Date.parse(`${today.slice(0, 7)}-01T00:00:00Z`)); d.setUTCMonth(d.getUTCMonth() + k);
+        const key = d.toISOString().slice(0, 7);
+        return { key, label: MON[d.getUTCMonth()], n: completions.filter((e) => e.date.startsWith(key)).length };
+      }),
+      readouts: completions.filter((e) => /PHASE2|PHASE3/.test(e.phase ?? '')),
+      announced: us.news.filter((n) => n.link_status === 'announced' && m(n)),
+      regs, fitsWeek: regs.filter((r) => r.first_posted >= week && r.disposition === 'lead').length,
+      regsByDay: Array.from({ length: 14 }, (_, k) => { const d = addDays(today, k - 14); const day = regs.filter((r) => r.first_posted === d); return { d, all: day.length, fit: day.filter((r) => r.disposition === 'lead').length }; }),
+      changes: us.changes.filter((c) => m(c) && ind(c)),
+      trends: trends.filter((t) => modality === 'all' || !t.modality || t.modality === modality),
     };
-  }, [data, modality, industry]);
+  }, [us, cat, starts, trends, modality, industry]);
 
   if (error) return <p className="text-sm text-red-800">Signals could not load: {error}</p>;
-  if (!data || !f) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading signals</div>;
+  if (!v || !cat) return <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading signals</div>;
 
-  const byDay = groupBy(f.regs, (r) => r.first_posted);
-  const leads = f.regs.filter((r) => r.disposition === 'lead').length;
+  const up = v.mom[0], down = v.mom[v.mom.length - 1];
+  const p3due = v.due90.filter((e) => /PHASE3/.test(e.phase ?? '')).length;
 
   return (
     <div className="space-y-10">
-      <header>
-        <p className="font-mono text-xs text-slate-500">
-          U.S. only · registry checked through {dayLabel(data.last_runs.registry)} · status changes through {dayLabel(data.last_runs.changes)} · news checked {data.last_runs.news ? dayLabel(data.last_runs.news) : 'not yet'}
-        </p>
-        <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Signals</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          What changed in U.S. trials in the nine modalities: {f.announced.length} announcements not yet on ClinicalTrials.gov, {f.regs.length} new U.S. registrations in the last 14 days ({leads} fit the profile), and {f.changes.length} status changes in the last 30 days.
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-xs text-slate-500">U.S. · registry snapshot {cat.snapshot_week} · updated daily</p>
+          <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Signals</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <select id="signals-modality" aria-label="Modality" value={modality} onChange={(e) => setModality(e.target.value)} className="rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-sm text-slate-700">
+            <option value="all">All nine modalities</option>
+            {PFM_MODALITIES.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+          <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={industry} onChange={(e) => setIndustry(e.target.checked)} />Industry only</label>
+        </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-900/[0.08] bg-white p-3">
-        <select id="signals-modality" aria-label="Modality" value={modality} onChange={(e) => setModality(e.target.value)} className="rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-sm text-slate-700">
-          <option value="all">All nine modalities</option>
-          {PFM_MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
-        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={industry} onChange={(e) => setIndustry(e.target.checked)} />Industry sponsors only</label>
-      </div>
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Tile label="Readouts in 90 days" value={v.due90.length.toLocaleString()} sub={`${p3due} Phase 3`} gold />
+        {up && <Tile label="Fastest-growing" value={pct(up.change!)} sub={`${SHORT[up.modality]} starts, year over year`} />}
+        {down && down !== up && <Tile label="Biggest decline" value={pct(down.change!)} sub={`${SHORT[down.modality]} starts, year over year`} />}
+        <Tile label="New this week" value={String(v.fitsWeek)} sub={`trials that fit · ${v.announced.length} announced, not registered`} />
+      </section>
 
-      <Section title="Announced, not yet registered" sub="U.S. IND clearances, first dosings and trial starts from press releases and SEC filings, with no ClinicalTrials.gov record linked yet. These are the earliest signals, often weeks ahead of the registry.">
-        <NewsList items={f.announced} empty="No unregistered U.S. announcements in the last 60 days." />
-      </Section>
+      <section>
+        <H title="Momentum" sub={`Study starts, last 12 months vs the 12 before · projected next ${AHEAD} months`} />
+        <div className={card}><MomentumChart rows={v.mom} highlight={modality} /></div>
+      </section>
 
-      <Section title="New U.S. registrations" sub="First posted on ClinicalTrials.gov in the last 14 days, with at least one U.S. site or FDA-regulated with no sites listed yet. Screened with the same fit rules as the weekly brief.">
-        {byDay.length === 0 ? <p className={`${card} p-5 text-sm text-slate-500`}>No new U.S. registrations match these filters.</p> : byDay.map(([day, rows]) => (
-          <div key={day} className="mt-4 first:mt-0">
-            <h3 className="mb-2 text-sm font-medium text-slate-900">{dayLabel(day)} <span className="font-mono text-xs font-normal text-slate-500">{rows.length}</span></h3>
-            <ul className={`${card} divide-y divide-slate-900/[0.05]`}>
-              {rows.map((r) => (
-                <li key={r.nct_id} className="grid gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_230px]">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-slate-900">{r.sponsor_name}</span>
-                      <span className={`rounded px-1.5 py-0.5 text-[11px] ${DISP[r.disposition][1]}`}>{DISP[r.disposition][0]}{r.grade ? ` · ${r.grade}` : ''}</span>
-                    </div>
-                    <div className="text-slate-600">{r.study_title}</div>
-                  </div>
-                  <div className="text-xs leading-5 text-slate-500">
-                    {r.modality}<br />{phaseLabel(r.phase)} · {precisionStage(r.phase)}{r.enrollment !== null ? ` · n=${r.enrollment}` : ''}<br />
-                    <Nct id={r.nct_id} url={r.source_url} />{r.us_site_count ? ` · ${r.us_site_count} U.S. site${r.us_site_count === 1 ? '' : 's'}` : ' · no sites listed yet'}
-                  </div>
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div>
+          <H title="Coming up" sub="Primary completions by month, next 12 months" />
+          <div className={card}><Columns data={v.byMonth} /></div>
+        </div>
+        <div>
+          <H title="Next readouts" sub="Phase 2 and 3, soonest first" />
+          <ul className={`${card} divide-y divide-slate-900/[0.05] !py-1`}>
+            {(allReadouts ? v.readouts.slice(0, 60) : v.readouts.slice(0, 6)).map((e) => (
+              <li key={e.nct_id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 py-2.5 text-sm">
+                <span className="font-mono text-xs text-slate-500">{dayLabel(e.date).replace(/ \d{4}$/, '')}</span>
+                <div className="min-w-0">
+                  <div className="truncate text-slate-900">{e.sponsor_name}</div>
+                  <div className="truncate text-xs text-slate-500">{SHORT[e.modality]} · {phaseLabel(e.phase)} · <a href={e.source_url ?? `https://clinicaltrials.gov/study/${e.nct_id}`} target="_blank" rel="noreferrer" className="font-mono hover:text-teal-800">{e.nct_id}</a></div>
+                </div>
+              </li>
+            ))}
+            {!v.readouts.length && <li className="py-3 text-sm text-slate-500">None in this view.</li>}
+          </ul>
+          {v.readouts.length > 6 && <button onClick={() => setAllReadouts((x) => !x)} className="mt-2 text-sm text-teal-800 hover:text-teal-900">{allReadouts ? 'Show fewer' : `Show more (${v.readouts.length} in 12 months)`}</button>}
+        </div>
+      </section>
+
+      <section>
+        <H title="New" sub="Last 14 days" />
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className={card}>
+            <Mini label="New U.S. registrations" n={v.regs.length} />
+            <DayBars days={v.regsByDay} />
+            <div className="mt-2 flex gap-4 text-xs text-slate-500"><Key c={GOLD} l="Fit the profile" /><Key c={LIGHT} l="Other" /></div>
+          </div>
+          <div className={card}>
+            <Mini label="Announced, not yet registered" n={v.announced.length} />
+            <ul className="mt-3 space-y-2.5 text-sm">
+              {v.announced.slice(0, 5).map((n) => (
+                <li key={n.id}>
+                  <a href={n.url} target="_blank" rel="noreferrer" className="text-slate-900 hover:text-teal-800">{n.company ?? 'Company not named'}<ExternalLink className="ml-1 inline h-3 w-3 text-slate-400" /></a>
+                  <div className="text-xs text-slate-500">{EVENT_LABEL[n.event_type]} · {SHORT[n.modality]} · {dayLabel(n.published_at).replace(/ \d{4}$/, '')}{n.kind === 'quarterly update' ? ' · in quarterly results' : ''}</div>
                 </li>
               ))}
+              {!v.announced.length && <li className="text-slate-500">None in this view.</li>}
             </ul>
           </div>
-        ))}
-      </Section>
-
-      <Section title="Status changes" sub="Studies with a U.S. site whose status changed, whose primary completion date moved by a month or more, or that added U.S. sites. Checked daily against the last version seen.">
-        {f.changes.length === 0 ? <p className={`${card} p-5 text-sm text-slate-500`}>No changes recorded yet for these filters. Tracking started 1 Dec 2026, from the latest registry snapshot.</p> : (
-          <div className={`${card} overflow-x-auto`}>
-            <table className="w-full min-w-[760px] text-sm">
-              <thead className="border-b border-slate-900/[0.08] text-left text-xs text-slate-500">
-                <tr><th className="px-4 py-2 font-normal">Date</th><th className="px-4 py-2 font-normal">Sponsor and study</th><th className="px-4 py-2 font-normal">Change</th><th className="px-4 py-2 font-normal">Modality</th></tr>
-              </thead>
-              <tbody>
-                {f.changes.map((c) => (
-                  <tr key={c.id} className="border-b border-slate-900/[0.05] align-top last:border-0">
-                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-500">{dayLabel(c.detected_on)}</td>
-                    <td className="px-4 py-2.5"><div className="text-slate-900">{c.sponsor_name}</div><div className="text-xs text-slate-600">{c.study_title}</div><Nct id={c.nct_id} url={c.source_url} /></td>
-                    <td className="px-4 py-2.5 text-xs text-slate-700">{describe(c)}</td>
-                    <td className="px-4 py-2.5 text-xs text-slate-500">{c.modality}<br />{phaseLabel(c.phase)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className={card}>
+            <Mini label="Status changes" n={v.changes.length} />
+            <ul className="mt-3 space-y-2.5 text-sm">
+              {v.changes.slice(0, 5).map((c) => (
+                <li key={c.id}>
+                  <a href={c.source_url ?? `https://clinicaltrials.gov/study/${c.nct_id}`} target="_blank" rel="noreferrer" className="text-slate-900 hover:text-teal-800">{c.sponsor_name}</a>
+                  <div className="text-xs text-slate-500">{c.change_type === 'status' ? `${statusLabel(c.old_value ?? '')} → ${statusLabel(c.new_value ?? '')}` : c.change_type === 'us_sites' ? `U.S. sites ${c.old_value} → ${c.new_value}` : `Completion ${dayLabel(c.old_value)} → ${dayLabel(c.new_value)}`}</div>
+                </li>
+              ))}
+              {!v.changes.length && <li className="text-slate-500">None yet. Tracking began 1 Dec 2026.</li>}
+            </ul>
           </div>
-        )}
-      </Section>
+        </div>
+      </section>
 
-      <Section title="Registered after announcement" sub="Announcements now linked to a ClinicalTrials.gov record, and how the link was made.">
-        <NewsList items={f.registered} empty="No announcements have been linked to a registry record yet." />
-      </Section>
+      {v.trends.length > 0 && (
+        <section>
+          <H title="Running trends" sub="Recomputed every Monday" />
+          <ul className={`${card} divide-y divide-slate-900/[0.05] !py-1`}>
+            {v.trends.map((t) => (
+              <li key={t.trend_key} className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
+                {t.direction === 'down' ? <ArrowDownRight className="h-4 w-4 text-slate-400" /> : <ArrowUpRight className="h-4 w-4" style={{ color: GOLD }} />}
+                <span className="text-slate-800">{t.statement}</span>
+                <span className="font-mono text-xs text-slate-500">{t.weeks > 1 ? `${t.weeks} wks` : 'new'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      <p className="text-xs leading-5 text-slate-500">
-        Sources: ClinicalTrials.gov API, checked daily at 6 am Eastern; PR Newswire biotechnology, pharmaceutical and clinical-trial feeds and SEC EDGAR 8-K and 6-K filings, checked every 3 hours. Announcements are classed by text rules: a release counts as U.S. when it names an FDA IND, the FDA or U.S. sites. Items tagged quarterly results come from earnings releases that list the event among other updates, so the event may have happened earlier in the quarter. GlobeNewswire and Business Wire are not connected.
-      </p>
+      <details className="text-xs leading-5 text-slate-500">
+        <summary className="cursor-pointer text-slate-600">How this is built</summary>
+        <ul className="mt-2 max-w-[100ch] list-disc space-y-1 pl-4">
+          <li>Studies with at least one U.S. site in the nine PFM modalities, from the ClinicalTrials.gov registry snapshot and a daily pull of new registrations and status changes.</li>
+          <li>Momentum leaves out the newest 3 months, which fill in late because studies are often registered after they start. The projection fits a trend and month-of-year pattern to 48 months; the range is its average error on the prior 12 months.</li>
+          <li>Readouts are registered primary completion dates, often sponsor estimates.</li>
+          <li>Announcements come from PR Newswire and SEC 8-K/6-K filings, counted as U.S. when they name an FDA IND, the FDA or U.S. sites, and linked to the registry once a record appears.</li>
+        </ul>
+      </details>
     </div>
   );
 }
 
-function describe(c: Change) {
-  if (c.change_type === 'status') return <>{statusLabel(c.old_value ?? '')} → <b className="font-medium">{statusLabel(c.new_value ?? '')}</b></>;
-  if (c.change_type === 'us_sites') return <>U.S. sites {c.old_value} → <b className="font-medium">{c.new_value}</b></>;
-  return <>Primary completion {dayLabel(c.old_value)} → <b className="font-medium">{dayLabel(c.new_value)}</b></>;
+function H({ title, sub }: { title: string; sub: string }) {
+  return <div className="mb-3 flex flex-wrap items-baseline gap-x-3"><h2 className="text-lg font-medium text-slate-900">{title}</h2><span className="text-sm text-slate-500">{sub}</span></div>;
 }
 
-function NewsList({ items, empty }: { items: News[]; empty: string }) {
-  if (!items.length) return <p className={`${card} p-5 text-sm text-slate-500`}>{empty}</p>;
+function Tile({ label, value, sub, gold }: { label: string; value: string; sub: string; gold?: boolean }) {
   return (
-    <ul className={`${card} divide-y divide-slate-900/[0.05]`}>
-      {items.map((n) => (
-        <li key={n.id} className="grid gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[110px_minmax(0,1fr)_220px]">
-          <div className="font-mono text-xs text-slate-500">{dayLabel(n.published_at)}<div className="text-teal-800">{EVENT_LABEL[n.event_type]}</div></div>
-          <div className="min-w-0">
-            <div className="font-medium text-slate-900">{n.company ?? 'Company not named'}{n.kind === 'quarterly update' && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-normal text-slate-500">from quarterly results</span>}{!n.known_sponsor && <span className="ml-2 text-xs font-normal text-slate-400">not in the registry data yet</span>}</div>
-            <a href={n.url} target="_blank" rel="noreferrer" className="text-slate-700 hover:text-teal-800">{n.title}<ExternalLink className="ml-1 inline h-3 w-3" /></a>
-            {n.excerpt && <div className="mt-1 text-xs text-slate-500">"{n.excerpt}"</div>}
-          </div>
-          <div className="text-xs leading-5 text-slate-500">
-            {n.modality}<br />{EVENT_STAGE[n.event_type]} · {n.source}<br />
-            {n.linked_nct ? <>Registered as <Nct id={n.linked_nct} /> <span className="text-slate-400">({n.matched_by})</span></> : <span>{n.region_basis}</span>}
-          </div>
-        </li>
-      ))}
-    </ul>
+    <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-5">
+      <div className="text-[13px] text-slate-600">{label}</div>
+      <div className="my-2 text-[32px] font-medium leading-none tracking-[-0.02em] tabular-nums" style={{ color: gold ? GOLD : '#0f172a' }}>{value}</div>
+      <div className="text-xs text-slate-500">{sub}</div>
+    </div>
   );
 }
 
-function Nct({ id, url }: { id: string; url?: string | null }) {
-  return <a href={url ?? `https://clinicaltrials.gov/study/${id}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-slate-500 hover:text-teal-800">{id}</a>;
+function Mini({ label, n }: { label: string; n: number }) {
+  return <div className="flex items-baseline justify-between"><span className="text-[13px] text-slate-600">{label}</span><span className="font-mono text-2xl tabular-nums text-slate-900">{n}</span></div>;
 }
 
-function Section({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
-  return <section><h2 className="text-lg font-medium text-slate-900">{title}</h2><p className="mb-3 mt-1 max-w-3xl text-sm text-slate-600">{sub}</p>{children}</section>;
+function Key({ c, l }: { c: string; l: string }) {
+  return <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: c }} />{l}</span>;
 }
 
-function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
-  const m = new Map<string, T[]>();
-  for (const r of rows) { const k = key(r); m.set(k, [...(m.get(k) ?? []), r]); }
-  return [...m.entries()];
+// One row per modality: a diverging bar for the year-over-year change in
+// starts, then the projected starts for the next six months with its range.
+function MomentumChart({ rows, highlight }: { rows: ReturnType<typeof momentum>[]; highlight: string }) {
+  const [tip, setTip] = useState<string | null>(null);
+  const max = Math.max(0.1, ...rows.map((r) => Math.abs(r.change ?? 0)));
+  return (
+    <div>
+      <div className="mb-2 hidden grid-cols-[150px_minmax(0,1fr)_150px] gap-4 text-xs text-slate-500 sm:grid">
+        <span /><span className="text-center">Change in starts</span><span className="text-right">Next {AHEAD} months, projected</span>
+      </div>
+      {rows.map((r) => {
+        const c = r.change ?? 0, w = (Math.abs(c) / max) * 50;
+        const dim = highlight !== 'all' && highlight !== r.modality;
+        return (
+          <div key={r.modality} className={`grid grid-cols-[110px_minmax(0,1fr)_96px] items-center gap-3 py-1.5 sm:grid-cols-[150px_minmax(0,1fr)_150px] sm:gap-4 ${dim ? 'opacity-40' : ''}`}
+            onPointerEnter={() => setTip(`${r.modality}: ${r.last12} starts vs ${r.prior12}`)} onPointerLeave={() => setTip(null)}>
+            <span className="truncate text-sm text-slate-800">{SHORT[r.modality]}</span>
+            <div className="relative h-6">
+              <div className="absolute inset-y-0 left-1/2 w-px bg-slate-300" />
+              <div className="absolute top-1 h-4 rounded" style={{ background: c >= 0 ? GOLD : SLATE, width: `${w}%`, left: c >= 0 ? '50%' : `${50 - w}%` }} />
+              <span className="absolute top-0.5 font-mono text-xs tabular-nums text-slate-700" style={c >= 0 ? { left: `calc(${50 + w}% + 6px)` } : { right: `calc(${50 + w}% + 6px)` }}>{pct(c)}</span>
+            </div>
+            <span className="text-right font-mono text-xs tabular-nums text-slate-700">
+              {r.projected !== null ? <>~{Math.round(r.projected)} <span className="text-slate-400">({Math.round(r.projectedLow!)}–{Math.round(r.projectedHigh!)})</span></> : <span className="text-slate-400">too few</span>}
+            </span>
+          </div>
+        );
+      })}
+      <div className="mt-2 h-4 text-xs text-slate-500">{tip ?? 'Hover a row for counts'}</div>
+    </div>
+  );
+}
+
+function Columns({ data }: { data: { key: string; label: string; n: number }[] }) {
+  const [tip, setTip] = useState<number | null>(null);
+  const max = Math.max(1, ...data.map((d) => d.n));
+  return (
+    <div>
+      <div className="flex h-40 items-end gap-1.5">
+        {data.map((d, i) => (
+          <div key={d.key} className="relative flex h-full flex-1 flex-col justify-end" onPointerEnter={() => setTip(i)} onPointerLeave={() => setTip(null)}>
+            {tip === i && <span className="absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded bg-slate-900 px-1.5 py-0.5 text-[11px] text-white">{d.n}</span>}
+            <div className="rounded-t" style={{ height: `${(d.n / max) * 100}%`, minHeight: d.n ? 2 : 0, background: i === 0 ? GOLD : tip === i ? '#64748b' : SLATE }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex gap-1.5">{data.map((d) => <span key={d.key} className="flex-1 text-center font-mono text-[10px] text-slate-500">{d.label}</span>)}</div>
+    </div>
+  );
+}
+
+function DayBars({ days }: { days: { d: string; all: number; fit: number }[] }) {
+  const max = Math.max(1, ...days.map((x) => x.all));
+  return (
+    <div className="mt-4 flex h-20 items-end gap-1" role="img" aria-label="New U.S. registrations per day, last 14 days">
+      {days.map((x) => (
+        <div key={x.d} title={`${dayLabel(x.d)}: ${x.all} new, ${x.fit} fit`} className="flex h-full flex-1 flex-col justify-end gap-px">
+          <div className="rounded-t-sm" style={{ height: `${((x.all - x.fit) / max) * 100}%`, background: LIGHT }} />
+          <div className={x.all - x.fit ? '' : 'rounded-t-sm'} style={{ height: `${(x.fit / max) * 100}%`, background: GOLD }} />
+        </div>
+      ))}
+    </div>
+  );
 }
