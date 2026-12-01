@@ -27,7 +27,6 @@ const MODS: [string, string][] = [
   ['mAb & large-molecule biologic', 'Monoclonal antibodies and biologics'], ['Small molecule targeted therapy', 'Small molecule targeted therapies'],
   ['Biosimilar', 'Biosimilars and comparator studies'], ['Peptide & oligonucleotide', 'Peptides and oligonucleotides'],
 ];
-const MOD_NAME = Object.fromEntries(MODS);
 // The capability each modality record names, used for the content angles.
 const CAPABILITY: Record<string, string> = {
   'Cell therapy': 'The cell therapy record covers 137 projects across oncology, autoimmune disease and hematologic malignancies, with a validated 17-color CAR-T flow panel and ddPCR for persistence.',
@@ -83,60 +82,74 @@ function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) 
 
   return (
     <div>
-      <header className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end">
-        <div>
-          <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-slate-500">
-            <span>U.S. · {day(run.week_start)} to {day(run.week_end)}{run.complete ? '' : ' (in progress)'}</span>
-            {data.weeks.length > 1 && (
-              <select aria-label="Choose a week" value={run.week_start} onChange={(e) => onWeek(e.target.value)} className="rounded-md border border-slate-900/10 bg-white px-2 py-1 text-xs text-slate-700">
-                {data.weeks.map((w) => <option key={w.week_start} value={w.week_start}>Week of {day(w.week_start)}{w.complete ? '' : ' (in progress)'}</option>)}
-              </select>
-            )}
+      <header className="grid gap-6 lg:grid-cols-2">
+        <div className="flex flex-col justify-between gap-6 rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-slate-500">
+              <span>U.S. · {day(run.week_start)} to {day(run.week_end)}{run.complete ? '' : ' (in progress)'}</span>
+              {data.weeks.length > 1 && (
+                <select aria-label="Choose a week" value={run.week_start} onChange={(e) => onWeek(e.target.value)} className="rounded-md border border-slate-900/10 bg-white px-2 py-1 text-xs text-slate-700">
+                  {data.weeks.map((w) => <option key={w.week_start} value={w.week_start}>Week of {day(w.week_start)}{w.complete ? '' : ' (in progress)'}</option>)}
+                </select>
+              )}
+            </div>
+            <h1 className="mt-3 text-3xl font-medium tracking-[-0.02em] text-slate-900">Weekly brief</h1>
+            <p className="mt-2 text-lg leading-7 text-slate-700"><span className="font-medium" style={{ color: GOLD }}>{leads.length} new U.S. trials</span> fit Precision's profile{run.complete ? '' : ' so far'}</p>
+            <p className="mt-1 font-mono text-xs text-slate-500">{p3} in Phase 3 · {n0(pts)} planned patients{caution.length ? ` · ${caution.length} held for caution` : ''}</p>
           </div>
-          <h1 className="mt-3 text-3xl font-medium tracking-[-0.02em] text-slate-900">Weekly brief</h1>
-          <p className="mt-2 text-lg leading-7 text-slate-700">
-            <span className="font-medium" style={{ color: GOLD }}>{leads.length} new U.S. trials</span> fit Precision's profile{run.complete ? '' : ' so far'}
-          </p>
-          <p className="mt-1 font-mono text-xs text-slate-500">{p3} in Phase 3 · {n0(pts)} planned patients{caution.length ? ` · ${caution.length} held for caution` : ''}</p>
+          {data.week_extras && <AlsoThisWeek x={data.week_extras} onNavigate={onNavigate} />}
         </div>
-        <Funnel steps={[
-          ['First posted with a U.S. site', run.registrations_total, '#e2e8f0'],
-          ['In the nine modalities', run.in_scope, '#94a3b8'],
-          ['Fit the profile', leads.length, GOLD],
-        ]} />
+        <div className="chart-stage flex flex-col justify-center rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+          <Funnel steps={[
+            ['First posted with a U.S. site', run.registrations_total, 'bg-slate-400'],
+            ['In the nine modalities', run.in_scope, 'bg-slate-500'],
+            ['Fit the profile', leads.length, 'bg-teal-600'],
+          ]} />
+        </div>
       </header>
 
-      {data.week_extras && <AlsoThisWeek x={data.week_extras} onNavigate={onNavigate} />}
-
-      <Section title="Every registration, sorted by modality" sub="One square per trial first posted in the week, placed against the nine modality records. Hover or tab to a square for the trial; select it to open the registry entry.">
+      <Section title="By modality" sub="Every U.S. registration in the nine modalities this week">
         <Matrix trials={trials} history={data.history} week={run.week_start} />
       </Section>
 
-      <Section title={`The ${leads.length} that fit`} sub="Company-sponsored programs whose modality and indication line up with a fit signal in the PFM document. The signal is quoted so a reviewer can disagree with it.">
-        <div className={card}>
-          {leadOrder.length ? leadOrder.map((t) => (
-            <div key={t.nct_id} className="grid gap-x-6 gap-y-3 border-t border-slate-900/[0.08] py-5 first:border-t-0 first:pt-1 last:pb-1 lg:grid-cols-[240px_minmax(0,3fr)_minmax(0,2fr)]">
-              <div>
-                <div className="text-[15px] font-medium text-slate-900">{t.sponsor_name}</div>
-                <div className="mt-1 font-mono text-xs leading-5 text-slate-500">
-                  {phase(t.phase)}{t.enrollment !== null ? ` · n=${n0(t.enrollment)}` : ''} · {t.site_count} site{t.site_count === 1 ? '' : 's'}<br />{MOD_NAME[t.modality]}<br />
-                  <a href={url(t)} target="_blank" rel="noreferrer" className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900">{t.nct_id}</a>
-                </div>
-                <div className="mt-2 inline-flex items-center gap-2 text-[13px] text-slate-900"><i className={corner} style={{ background: /Partial|Fair/.test(t.grade ?? '') ? '#94a3b8' : GOLD }} />{t.grade}</div>
-              </div>
-              <div><div className="mb-1 text-xs text-slate-500">Program and signal matched</div><p className="text-sm leading-6 text-slate-600"><span className="font-medium text-slate-900">{t.study_title}.</span> {t.rule}</p></div>
-              <div><div className="mb-1 text-xs text-slate-500">Check first</div>
-                <ul className="space-y-1 text-sm leading-6 text-slate-600">{t.checks.map((c) => <li key={c}>{c}</li>)}</ul></div>
-            </div>
-          )) : <p className="text-sm text-slate-500">No registration this week met the fit signals.</p>}
+      <Section title={`The ${leads.length} that fit`} sub="Industry-sponsored, matched to a fit signal from the modality records. Hover a grade for the signal.">
+        <div className={`${card} overflow-x-auto !p-0`}>
+          {leadOrder.length ? (
+            <table className="w-full min-w-[900px] text-sm">
+              <thead className="border-b border-slate-900/[0.08] text-left text-xs text-slate-500">
+                <tr>
+                  <th className="px-5 py-3 font-normal">Sponsor and study</th><th className="px-3 py-3 font-normal">Modality</th><th className="px-3 py-3 font-normal">Phase</th>
+                  <th className="px-3 py-3 text-right font-normal">Patients</th><th className="px-3 py-3 font-normal">Fit</th><th className="px-5 py-3 font-normal">Check first</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leadOrder.map((t) => (
+                  <tr key={t.nct_id} className="border-b border-slate-900/[0.05] align-top last:border-0 hover:bg-slate-50">
+                    <td className="max-w-[420px] px-5 py-3">
+                      <div className="font-medium text-slate-900">{t.sponsor_name}</div>
+                      <div className="line-clamp-2 text-xs text-slate-600">{t.study_title}</div>
+                      <a href={url(t)} target="_blank" rel="noreferrer" className="font-mono text-xs text-slate-400 hover:text-slate-900">{t.nct_id}</a>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-slate-700">{SHORT_MOD[t.modality]}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-slate-700">{phase(t.phase)}</td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums text-slate-700">{t.enrollment !== null ? n0(t.enrollment) : '—'}</td>
+                    <td className="whitespace-nowrap px-3 py-3" title={t.rule ?? ''}>
+                      <span className="inline-flex cursor-help items-center gap-2 text-slate-900"><i className={corner} style={{ background: /Partial|Fair/.test(t.grade ?? '') ? '#94a3b8' : GOLD }} />{t.grade}</span>
+                    </td>
+                    <td className="max-w-[320px] px-5 py-3 text-xs leading-5 text-slate-600">{t.checks[0]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="p-5 text-sm text-slate-500">No registration this week met the fit signals.</p>}
         </div>
       </Section>
 
-      <div className="grid gap-12">
-        <Section title={`${caution.length} held for caution`} sub="The modality fits, but a caution signal named in the records is present">
+      <div className="grid gap-x-6 lg:grid-cols-2">
+        <Section title={`${caution.length} held for caution`} sub="Modality fits, but a caution signal applies">
           <div className={`${card} overflow-x-auto`}>
             {caution.length ? (
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="w-full min-w-[460px] text-sm">
                 <thead><tr className="border-b border-slate-900/[0.08] text-left text-xs text-slate-500"><th className="w-[300px] py-2 pr-3 font-normal">Sponsor and program</th><th className="py-2 font-normal">Why it is held</th></tr></thead>
                 <tbody>{caution.map((t) => (
                   <tr key={t.nct_id} className="border-b border-slate-900/[0.05] align-top last:border-0">
@@ -148,7 +161,7 @@ function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) 
             ) : <p className="text-sm text-slate-500">None this week.</p>}
           </div>
         </Section>
-        <Section title={`${aside.length} set aside`} sub="Not shown as leads, grouped by the reason">
+        <Section title={`${aside.length} set aside`} sub="By reason">
           <ul className={card}>
             {asideReasons.map(([k, v]) => (
               <li key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 border-t border-slate-900/[0.05] py-3 text-sm text-slate-600 first:border-0 first:pt-0">
@@ -160,12 +173,12 @@ function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) 
         </Section>
       </div>
 
-      <Section title="Three angles this week's leads support" sub="Starting points for content, built from the leads above and the capability each modality record names. A person should edit them before use.">
-        <div className={card}><Angles leads={leads} /></div>
+      <Section title="Content angles" sub="From this week's leads">
+        <Angles leads={leads} />
       </Section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="Check before anyone reaches out" sub="What the registry cannot tell us">
+      <div>
+        <Section title="Check before outreach" sub="What the registry cannot tell us">
           <ul className={`${card} list-disc space-y-2 pl-9 text-sm leading-6 text-slate-600`}>
             <li><b className="font-medium text-slate-900">Whether a CRO or lab partner is already in place.</b> A registration often follows vendor selection. These are signals of program activity, not open bids.</li>
             <li><b className="font-medium text-slate-900">Country mix.</b> Site countries come from the registry and many new entries list few or no sites yet, so the footprint can change.</li>
@@ -173,18 +186,10 @@ function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) 
             <li><b className="font-medium text-slate-900">Modality where the registry is silent.</b> Leads marked "confirm the modality" were classified from the intervention type because the entry gives a compound code without its class.</li>
           </ul>
         </Section>
-        <Section title="Not in this issue yet" sub="Needs sources or history not connected here">
-          <ul className={`${card} list-disc space-y-2 pl-9 text-sm leading-6 text-slate-600`}>
-            <li><b className="font-medium text-slate-900">Status changes on watched programs.</b> Earlier leads that started recruiting, added sites or stopped.</li>
-            <li><b className="font-medium text-slate-900">Company signals.</b> Financings, partnerships and leadership changes at sponsors on the lead list.</li>
-            <li><b className="font-medium text-slate-900">Calendar.</b> Congress deadlines and regulatory dates in oncology, rare disease and cell and gene therapy.</li>
-            <li><b className="font-medium text-slate-900">Outcome tracking.</b> Which leads were contacted and what happened, so the fit rules can be tested against results.</li>
-          </ul>
-        </Section>
       </div>
 
-      <section className="mt-12 border-t border-slate-900/[0.08] pt-5 text-xs leading-5 text-slate-500">
-        <p className="font-mono text-slate-600">Notes and sources</p>
+      <details className="mt-12 border-t border-slate-900/[0.08] pt-5 text-xs leading-5 text-slate-500">
+        <summary className="cursor-pointer text-slate-600">Notes and sources</summary>
         <ul className="mt-2 max-w-[110ch] list-disc space-y-1 pl-4">
           <li>Trial data: ClinicalTrials.gov API, every interventional study first posted from {day(run.week_start)} to {day(run.week_end)} with at least one U.S. site, or FDA-regulated with no sites listed yet; pulled {day(run.pulled_at)}. {n0(run.registrations_total)} U.S. studies were read, so this is a complete census of the week, not a keyword sample. Refreshed every morning and closed out on Monday. Registrations with no U.S. site are on the Outside the U.S. tab.</li>
           <li>Modality is assigned by the same classifier as the Trials page: intervention type and MeSH terms first, drug names and descriptions second. Studies outside the nine modalities are counted but not listed.</li>
@@ -192,7 +197,7 @@ function Issue({ data, onWeek, onNavigate }: { data: Brief; onWeek: (w: string) 
           <li>The screen is rule-based, not hand-reviewed. Non-industry and investigator-initiated sponsors are set aside across all modalities; the document names that caution for large molecules specifically, so this is a stricter filter than the source. Trials with half or more of their listed sites in APAC, Eastern Europe or LATAM are held for caution.</li>
           <li>Enrollment is planned enrollment as registered. Program descriptions are the registry's brief titles.</li>
         </ul>
-      </section>
+      </details>
     </div>
   );
 }
@@ -202,55 +207,64 @@ function gradeRank(g: string | null) {
 }
 
 function Section({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
-  return <section className="mt-12"><h3 className="text-lg font-medium text-slate-900">{title}</h3><p className="mt-1 max-w-[76ch] text-sm text-slate-600">{sub}</p>{children}</section>;
+  return <section className="mt-12 flex flex-col [&>*:last-child]:flex-1"><h3 className="text-lg font-medium text-slate-900">{title}</h3><p className="mt-1 max-w-[76ch] text-sm text-slate-600">{sub}</p>{children}</section>;
 }
 
+const SHORT_MOD: Record<string, string> = {
+  'Cell therapy': 'Cell therapy', 'AAV & viral vector gene therapy': 'Gene therapy', Radiopharmaceutical: 'Radiopharmaceuticals',
+  'Checkpoint inhibitor / IO': 'Immuno-oncology', 'Antibody-drug conjugate': 'ADCs', 'mAb & large-molecule biologic': 'mAbs & biologics',
+  'Small molecule targeted therapy': 'Small molecules', Biosimilar: 'Biosimilars', 'Peptide & oligonucleotide': 'Peptides & oligos',
+};
+
+// One row per modality. The bar is one segment per trial, scaled so the
+// busiest modality spans the panel; counts and the trailing 4-week average
+// sit in fixed columns on the right.
 function Matrix({ trials, history, week }: { trials: Trial[]; history: Brief['history']; week: string }) {
   const [tip, setTip] = useState<{ t: Trial; x: number; y: number } | null>(null);
-  // Trailing average of earlier stored weeks, shown once there is history.
   const trailing = useMemo(() => {
     const earlier = [...new Set(history.map((h) => h.week_start))].filter((w) => w < week).sort().slice(-4);
     if (!earlier.length) return null;
     return Object.fromEntries(MODS.map(([k]) => [k, history.filter((h) => h.modality === k && earlier.includes(h.week_start)).reduce((a, h) => a + h.n, 0) / earlier.length]));
   }, [history, week]);
-  const cls = { lead: '', caution: 'shadow-[inset_0_0_0_2px_#a27c08]', aside: 'bg-slate-300' };
+  const max = Math.max(1, ...MODS.map(([k]) => trials.filter((t) => t.modality === k).length));
+  const seg = { lead: 'bg-teal-600', caution: 'ring-1 ring-inset ring-teal-600', aside: 'bg-slate-300' };
+  const grid = 'grid grid-cols-[120px_minmax(0,1fr)_36px_36px_36px] items-center gap-3 sm:grid-cols-[170px_minmax(0,1fr)_48px_48px_48px_64px] sm:gap-4';
 
   return (
-    <div className={`${card} relative`}>
-      <div className="hidden grid-cols-[240px_minmax(0,1fr)_44px_44px_44px] gap-4 pb-2 text-xs text-slate-500 md:grid">
-        <span>Modality record</span><span>Trials first posted in the week{trailing ? ' · trailing 4-week average in brackets' : ''}</span><span className="text-right">Fit</span><span className="text-right">Held</span><span className="text-right">Aside</span>
+    <div className="chart-stage relative mt-4 rounded-2xl border border-slate-900/[0.08] bg-white p-6">
+      <div className={`${grid} pb-2 text-xs text-slate-500`}>
+        <span /><span>One segment per trial</span><span className="text-right">Fit</span><span className="text-right">Held</span><span className="text-right">Aside</span><span className="hidden text-right sm:block">4-wk avg</span>
       </div>
-      {MODS.map(([k, name]) => {
+      {MODS.map(([k]) => {
         const rows = trials.filter((t) => t.modality === k).sort((a, b) => RANK[a.disposition] - RANK[b.disposition]);
         const c = (d: Trial['disposition']) => rows.filter((t) => t.disposition === d).length;
         return (
-          <div key={k} className="grid grid-cols-[minmax(0,1fr)_32px_32px_32px] items-center gap-x-2 gap-y-2 border-t border-slate-900/[0.05] py-3 md:grid-cols-[240px_minmax(0,1fr)_44px_44px_44px] md:gap-x-4">
-            <div className="truncate text-sm text-slate-900">{name}{trailing && <span className="ml-2 font-mono text-xs text-slate-400">[{trailing[k].toFixed(1)}]</span>}</div>
-            <div className="col-span-4 row-start-2 flex flex-wrap gap-1 md:col-span-1 md:row-start-auto">
-              {rows.length ? rows.map((t) => (
+          <div key={k} className={`${grid} border-t border-slate-900/[0.06] py-2.5`}>
+            <span className="truncate text-sm text-slate-800">{SHORT_MOD[k]}</span>
+            <div className="flex h-5 gap-[2px]" style={{ width: `${(rows.length / max) * 100}%` }}>
+              {rows.map((t) => (
                 <a key={t.nct_id} href={url(t)} target="_blank" rel="noreferrer" aria-label={`${t.sponsor_name}, ${phase(t.phase)}, ${WORD[t.disposition]}`}
                   onPointerEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTip({ t, x: r.left + r.width / 2, y: r.top }); }}
                   onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTip({ t, x: r.left + r.width / 2, y: r.top }); }}
                   onPointerLeave={() => setTip(null)} onBlur={() => setTip(null)}
-                  className={`block h-4 w-4 rounded-[3px] hover:outline hover:outline-2 hover:outline-offset-1 hover:outline-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${cls[t.disposition]}`}
-                  style={t.disposition === 'lead' ? { background: GOLD } : undefined} />
-              )) : <span className="font-mono text-xs text-slate-400">None this week</span>}
+                  className={`block h-full min-w-[4px] flex-1 rounded-[3px] hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 ${seg[t.disposition]}`} />
+              ))}
             </div>
-            {(['lead', 'caution', 'aside'] as const).map((d) => <div key={d} className={`text-right font-mono text-[13px] ${c(d) === 0 ? 'text-slate-300' : d === 'lead' ? 'text-slate-900' : 'text-slate-500'}`}>{c(d)}</div>)}
+            {(['lead', 'caution', 'aside'] as const).map((d) => <span key={d} className={`text-right font-mono text-sm tabular-nums ${c(d) === 0 ? 'text-slate-400' : d === 'lead' ? 'text-slate-900' : 'text-slate-600'}`}>{c(d)}</span>)}
+            <span className="hidden text-right font-mono text-sm tabular-nums text-slate-500 sm:block">{trailing ? trailing[k].toFixed(1) : '—'}</span>
           </div>
         );
       })}
-      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-slate-600">
-        <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm" style={{ background: GOLD }} />Fits the profile</span>
-        <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm shadow-[inset_0_0_0_2px_#a27c08]" />Held for caution</span>
-        <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm bg-slate-300" />Set aside</span>
-        <span>One square is one trial</span>
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600">
+        <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-sm bg-teal-600" />Fits the profile</span>
+        <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-sm ring-1 ring-inset ring-teal-600" />Held for caution</span>
+        <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-sm bg-slate-300" />Set aside</span>
       </div>
       {tip && (
-        <div className="pointer-events-none fixed z-50 max-w-[300px] -translate-x-1/2 -translate-y-full rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-xs shadow-lg" style={{ left: tip.x, top: tip.y - 8 }}>
-          <b className="block text-[13px] font-medium text-slate-900">{tip.t.sponsor_name}</b>
-          <span className="text-slate-700">{tip.t.study_title}</span><br />
-          <span className="font-mono text-slate-500">{tip.t.nct_id} · {phase(tip.t.phase)}{tip.t.enrollment !== null ? ` · n=${tip.t.enrollment}` : ''} · {WORD[tip.t.disposition]}</span>
+        <div className="pointer-events-none fixed z-50 max-w-[300px] -translate-x-1/2 -translate-y-full rounded-lg bg-slate-900 px-3 py-2 text-xs text-white shadow-lg" style={{ left: tip.x, top: tip.y - 8 }}>
+          <b className="block text-[13px] font-medium">{tip.t.sponsor_name}</b>
+          <span className="opacity-90">{tip.t.study_title}</span><br />
+          <span className="font-mono opacity-70">{tip.t.nct_id} · {phase(tip.t.phase)}{tip.t.enrollment !== null ? ` · n=${tip.t.enrollment}` : ''} · {WORD[tip.t.disposition]}</span>
         </div>
       )}
     </div>
@@ -261,37 +275,33 @@ function Matrix({ trials, history, week }: { trials: Trial[]; history: Brief['hi
 // its trials and the capability the modality record names.
 function Angles({ leads }: { leads: Trial[] }) {
   const groups = MODS.map(([k]) => ({ k, t: leads.filter((l) => l.modality === k) })).filter((g) => g.t.length).sort((a, b) => b.t.length - a.t.length).slice(0, 3);
-  if (!groups.length) return <p className="text-sm text-slate-500">No leads this week to build angles from.</p>;
+  if (!groups.length) return <p className={`${card} text-sm text-slate-500`}>No leads this week to build angles from.</p>;
   return (
-    <>
+    <div className="mt-4 grid gap-6 lg:grid-cols-3">
       {groups.map(({ k, t }) => {
         const sponsors = [...new Set(t.map((x) => x.sponsor_name))];
-        const late = t.filter((x) => /PHASE3/.test(x.phase ?? '')).length, rare = t.filter((x) => x.rare_disease).length;
-        const named = sponsors.slice(0, 3).join(', ') + (sponsors.length > 3 ? ` and ${sponsors.length - 3} more` : '');
+        const late = t.filter((x) => /PHASE3/.test(x.phase ?? '')).length;
         return (
-          <div key={k} className="border-t border-slate-900/[0.05] py-4 first:border-0 first:pt-0 last:pb-0">
-            <b className="block text-[15px] font-medium text-slate-900">{MOD_NAME[k]}: {t.length} new program{t.length === 1 ? '' : 's'} this week</b>
-            <p className="mt-1 max-w-[80ch] text-sm leading-6 text-slate-600">
-              {named} posted {t.length === 1 ? 'a trial' : 'trials'} here{late ? `, ${late} of them Phase 3` : ''}{rare ? `, ${rare} in a rare indication` : ''}. {CAPABILITY[k]} A short piece on that capability, using these programs as unnamed examples, speaks directly to this week's sponsors.
-            </p>
+          <div key={k} className="stat-card flex flex-col rounded-2xl border border-slate-900/[0.08] bg-white p-5">
+            <div className="text-[13px] text-slate-600">{SHORT_MOD[k]}</div>
+            <div className="my-2 flex items-baseline gap-2"><span className="text-[28px] font-medium leading-none tabular-nums text-slate-900">{t.length}</span><span className="text-xs text-slate-500">new program{t.length === 1 ? '' : 's'}{late ? ` · ${late} Phase 3` : ''}</span></div>
+            <p className="text-sm leading-6 text-slate-700">{CAPABILITY[k]}</p>
+            <p className="mt-auto pt-3 text-xs text-slate-500">{sponsors.slice(0, 3).join(', ')}{sponsors.length > 3 ? ` +${sponsors.length - 3}` : ''}</p>
           </div>
         );
       })}
-    </>
+    </div>
   );
 }
 
 function Funnel({ steps }: { steps: [string, number, string][] }) {
   const max = Math.max(1, ...steps.map(([, n]) => n));
   return (
-    <div className="space-y-2.5" role="img" aria-label={steps.map(([l, n]) => `${l}: ${n}`).join(', ')}>
-      {steps.map(([label, n, color]) => (
-        <div key={label} className="grid grid-cols-[minmax(0,1fr)_56px] items-center gap-3">
-          <div className="relative h-8 rounded-md bg-slate-50">
-            <div className="h-full rounded-md" style={{ width: `${Math.max(2, (n / max) * 100)}%`, background: color }} />
-            <span className="absolute inset-y-0 left-3 flex items-center text-xs text-slate-700">{label}</span>
-          </div>
-          <span className="text-right font-mono text-lg tabular-nums text-slate-900">{n0(n)}</span>
+    <div className="space-y-5" role="img" aria-label={steps.map(([l, n]) => `${l}: ${n}`).join(', ')}>
+      {steps.map(([label, n, fill]) => (
+        <div key={label}>
+          <div className="mb-1.5 flex items-baseline justify-between"><span className="text-sm text-slate-600">{label}</span><span className="kpi-figure font-mono text-2xl tabular-nums text-slate-900">{n0(n)}</span></div>
+          <div className="h-2.5 rounded-full bg-slate-100"><div className={`h-full rounded-full ${fill}`} style={{ width: `${Math.max(1.5, (n / max) * 100)}%` }} /></div>
         </div>
       ))}
     </div>
@@ -300,16 +310,16 @@ function Funnel({ steps }: { steps: [string, number, string][] }) {
 
 function AlsoThisWeek({ x, onNavigate }: { x: Extras; onNavigate?: (p: PageKey) => void }) {
   const items: [string, number, PageKey][] = [
-    ['outside the U.S.', x.ous_registrations, 'ous'],
-    ['announced, not yet registered', x.announced, 'signals'],
-    ['status changes', x.status_changes, 'signals'],
+    ['Outside the U.S.', x.ous_registrations, 'ous'],
+    ['Announced, not registered', x.announced, 'signals'],
+    ['Status changes', x.status_changes, 'signals'],
   ];
   return (
-    <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-slate-900/[0.08] py-3 text-sm">
-      <span className="text-slate-500">Also this week</span>
+    <div className="grid grid-cols-3 divide-x divide-slate-900/[0.08] border-t border-slate-900/[0.08] pt-4">
       {items.map(([label, n, page]) => (
-        <button key={label} onClick={() => onNavigate?.(page)} className={`hover:text-teal-800 ${n ? 'text-slate-800' : 'text-slate-400'}`}>
-          <b className="font-mono font-medium tabular-nums">{n0(n)}</b> {label} →
+        <button key={label} onClick={() => onNavigate?.(page)} className="px-3 text-left first:pl-0 hover:text-teal-800">
+          <div className={`font-mono text-xl tabular-nums ${n ? 'text-slate-900' : 'text-slate-300'}`}>{n0(n)}</div>
+          <div className="text-xs text-slate-500">{label} →</div>
         </button>
       ))}
     </div>

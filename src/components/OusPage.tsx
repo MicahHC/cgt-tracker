@@ -49,7 +49,7 @@ export function OusPage() {
   return (
     <div className="space-y-10">
       <header>
-        <p className="font-mono text-xs text-slate-500">Outside the U.S. · last 8 weeks · not counted on any U.S. page</p>
+        <p className="font-mono text-xs text-slate-500">Outside the U.S. · last 8 weeks</p>
         <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Outside the U.S.</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
           {regs.length.toLocaleString()} new registrations in the nine modalities with no U.S. site: ClinicalTrials.gov studies run only outside the U.S., and EU trial authorisations from CTIS. A program often starts abroad before it comes to the U.S., so these are early looks at sponsors who may need U.S. partners next.

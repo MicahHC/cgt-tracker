@@ -131,7 +131,7 @@ export function TrialsPage() {
     <header>
       {shown && <div className="font-mono text-xs text-slate-500">ClinicalTrials.gov · {shown.snapshot_week}{shown.completed_at ? ` · captured ${new Date(shown.completed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}</div>}
       <h1 className="mt-2 text-3xl font-medium tracking-[-0.02em] text-slate-900">Trials</h1>
-      <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">U.S. registry studies, classified against the PFM modality and therapeutic-area brief. A registry record is an observed study, not a commercialization forecast or a buyer-demand signal</p>
+      <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">U.S. registry studies in the nine modalities</p>
       {shown && <a href="#trial-list" className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-teal-800 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-900">Browse all {shown.studies_stored.toLocaleString()} studies <ArrowDown className="h-4 w-4" strokeWidth={1.5} /></a>}
     </header>
 

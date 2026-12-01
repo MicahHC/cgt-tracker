@@ -42,7 +42,7 @@ export function MarketSignals() {
       <div>
         <div className="font-mono text-xs text-slate-500">ClinicalTrials.gov · {data.snapshot_week} · nine PFM modalities</div>
         <h2 id="signals-title" className="mt-1 text-xl font-medium tracking-[-0.01em] text-slate-900">Registry signals</h2>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Where U.S. development activity is moving, from the complete weekly registry snapshot. These are observed studies, not buyer demand</p>
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Where U.S. development activity is moving, by modality and sponsor</p>
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6">

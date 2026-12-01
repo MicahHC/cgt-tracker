@@ -16,7 +16,8 @@ type Event = { kind: 'completion' | 'start'; date: string; nct_id: string; study
 type Cat = { snapshot_week: string; today: string; events: Event[] };
 type Trend = { trend_key: string; statement: string; direction: string; change_pct: number | null; modality: string | null; weeks: number };
 
-const GOLD = '#a27c08', SLATE = '#94a3b8', LIGHT = '#e2e8f0';
+const GOLD = '#a27c08';
+const stage = 'chart-stage rounded-2xl border border-slate-900/[0.08] bg-white p-6';
 const SHORT: Record<string, string> = {
   'Cell therapy': 'Cell therapy', 'AAV & viral vector gene therapy': 'Gene therapy', Radiopharmaceutical: 'Radiopharmaceuticals',
   'Checkpoint inhibitor / IO': 'Immuno-oncology', 'Antibody-drug conjugate': 'ADCs', 'mAb & large-molecule biologic': 'mAbs & biologics',
@@ -62,7 +63,7 @@ export function SignalsPage() {
         const key = d.toISOString().slice(0, 7);
         return { key, label: MON[d.getUTCMonth()], n: completions.filter((e) => e.date.startsWith(key)).length };
       }),
-      readouts: completions.filter((e) => /PHASE2|PHASE3/.test(e.phase ?? '')),
+      readouts: completions.filter((e) => ['PHASE2', 'PHASE2, PHASE3', 'PHASE3'].includes(e.phase ?? '')),
       announced: us.news.filter((n) => n.link_status === 'announced' && m(n)),
       regs, fitsWeek: regs.filter((r) => r.first_posted >= week && r.disposition === 'lead').length,
       regsByDay: Array.from({ length: 14 }, (_, k) => { const d = addDays(today, k - 14); const day = regs.filter((r) => r.first_posted === d); return { d, all: day.length, fit: day.filter((r) => r.disposition === 'lead').length }; }),
@@ -93,7 +94,7 @@ export function SignalsPage() {
         </div>
       </header>
 
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-6 lg:grid-cols-4">
         <Tile label="Readouts in 90 days" value={v.due90.length.toLocaleString()} sub={`${p3due} Phase 3`} gold />
         {up && <Tile label="Fastest-growing" value={pct(up.change!)} sub={`${SHORT[up.modality]} starts, year over year`} />}
         {down && down !== up && <Tile label="Biggest decline" value={pct(down.change!)} sub={`${SHORT[down.modality]} starts, year over year`} />}
@@ -102,39 +103,40 @@ export function SignalsPage() {
 
       <section>
         <H title="Momentum" sub={`Study starts, last 12 months vs the 12 before · projected next ${AHEAD} months`} />
-        <div className={card}><MomentumChart rows={v.mom} highlight={modality} /></div>
+        <div className={stage}><MomentumChart rows={v.mom} highlight={modality} /></div>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div>
-          <H title="Coming up" sub="Primary completions by month, next 12 months" />
-          <div className={card}><Columns data={v.byMonth} /></div>
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="flex flex-col">
+          <H title="Coming up" sub="Readouts (primary completions) by month" />
+          <div className={`${stage} flex-1`}><Columns data={v.byMonth} /></div>
         </div>
-        <div>
+        <div className="flex flex-col">
           <H title="Next readouts" sub="Phase 2 and 3, soonest first" />
-          <ul className={`${card} divide-y divide-slate-900/[0.05] !py-1`}>
+          <ul className={`${card} flex-1 divide-y divide-slate-900/[0.05] !py-1`}>
             {(allReadouts ? v.readouts.slice(0, 60) : v.readouts.slice(0, 6)).map((e) => (
-              <li key={e.nct_id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 py-2.5 text-sm">
+              <li key={e.nct_id} className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
                 <span className="font-mono text-xs text-slate-500">{dayLabel(e.date).replace(/ \d{4}$/, '')}</span>
                 <div className="min-w-0">
                   <div className="truncate text-slate-900">{e.sponsor_name}</div>
-                  <div className="truncate text-xs text-slate-500">{SHORT[e.modality]} · {phaseLabel(e.phase)} · <a href={e.source_url ?? `https://clinicaltrials.gov/study/${e.nct_id}`} target="_blank" rel="noreferrer" className="font-mono hover:text-teal-800">{e.nct_id}</a></div>
+                  <div className="truncate text-xs text-slate-500">{SHORT[e.modality]} · {phaseLabel(e.phase)}</div>
                 </div>
+                <a href={e.source_url ?? `https://clinicaltrials.gov/study/${e.nct_id}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-slate-400 hover:text-teal-800">{e.nct_id}</a>
               </li>
             ))}
             {!v.readouts.length && <li className="py-3 text-sm text-slate-500">None in this view.</li>}
           </ul>
-          {v.readouts.length > 6 && <button onClick={() => setAllReadouts((x) => !x)} className="mt-2 text-sm text-teal-800 hover:text-teal-900">{allReadouts ? 'Show fewer' : `Show more (${v.readouts.length} in 12 months)`}</button>}
+          {v.readouts.length > 6 && <button onClick={() => setAllReadouts((x) => !x)} className="mt-2 self-start text-sm text-teal-800 hover:text-teal-900">{allReadouts ? 'Show fewer' : `Show all ${v.readouts.length}`}</button>}
         </div>
       </section>
 
       <section>
         <H title="New" sub="Last 14 days" />
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className={card}>
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className={`${stage} flex flex-col`}>
             <Mini label="New U.S. registrations" n={v.regs.length} />
             <DayBars days={v.regsByDay} />
-            <div className="mt-2 flex gap-4 text-xs text-slate-500"><Key c={GOLD} l="Fit the profile" /><Key c={LIGHT} l="Other" /></div>
+            <div className="mt-3 flex gap-4 text-xs text-slate-500"><Key c="bg-teal-600" l="Fit the profile" /><Key c="bg-slate-300" l="Other" /></div>
           </div>
           <div className={card}>
             <Mini label="Announced, not yet registered" n={v.announced.length} />
@@ -157,7 +159,7 @@ export function SignalsPage() {
                   <div className="text-xs text-slate-500">{c.change_type === 'status' ? `${statusLabel(c.old_value ?? '')} → ${statusLabel(c.new_value ?? '')}` : c.change_type === 'us_sites' ? `U.S. sites ${c.old_value} → ${c.new_value}` : `Completion ${dayLabel(c.old_value)} → ${dayLabel(c.new_value)}`}</div>
                 </li>
               ))}
-              {!v.changes.length && <li className="text-slate-500">None yet. Tracking began 1 Dec 2026.</li>}
+              {!v.changes.length && <li className="pt-6 text-center text-slate-400">None yet. Tracking began 1 Dec 2026.</li>}
             </ul>
           </div>
         </div>
@@ -197,7 +199,7 @@ function H({ title, sub }: { title: string; sub: string }) {
 
 function Tile({ label, value, sub, gold }: { label: string; value: string; sub: string; gold?: boolean }) {
   return (
-    <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-5">
+    <div className="stat-card rounded-2xl border border-slate-900/[0.08] bg-white p-5">
       <div className="text-[13px] text-slate-600">{label}</div>
       <div className="my-2 text-[32px] font-medium leading-none tracking-[-0.02em] tabular-nums" style={{ color: gold ? GOLD : '#0f172a' }}>{value}</div>
       <div className="text-xs text-slate-500">{sub}</div>
@@ -210,7 +212,7 @@ function Mini({ label, n }: { label: string; n: number }) {
 }
 
 function Key({ c, l }: { c: string; l: string }) {
-  return <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: c }} />{l}</span>;
+  return <span className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-sm ${c}`} />{l}</span>;
 }
 
 // One row per modality: a diverging bar for the year-over-year change in
@@ -232,7 +234,7 @@ function MomentumChart({ rows, highlight }: { rows: ReturnType<typeof momentum>[
             <span className="truncate text-sm text-slate-800">{SHORT[r.modality]}</span>
             <div className="relative h-6">
               <div className="absolute inset-y-0 left-1/2 w-px bg-slate-300" />
-              <div className="absolute top-1 h-4 rounded" style={{ background: c >= 0 ? GOLD : SLATE, width: `${w}%`, left: c >= 0 ? '50%' : `${50 - w}%` }} />
+              <div className={`absolute top-1 h-4 rounded ${c >= 0 ? 'bg-teal-600' : 'bg-slate-400'}`} style={{ width: `${w}%`, left: c >= 0 ? '50%' : `${50 - w}%` }} />
               <span className="absolute top-0.5 font-mono text-xs tabular-nums text-slate-700" style={c >= 0 ? { left: `calc(${50 + w}% + 6px)` } : { right: `calc(${50 + w}% + 6px)` }}>{pct(c)}</span>
             </div>
             <span className="text-right font-mono text-xs tabular-nums text-slate-700">
@@ -247,19 +249,18 @@ function MomentumChart({ rows, highlight }: { rows: ReturnType<typeof momentum>[
 }
 
 function Columns({ data }: { data: { key: string; label: string; n: number }[] }) {
-  const [tip, setTip] = useState<number | null>(null);
   const max = Math.max(1, ...data.map((d) => d.n));
   return (
-    <div>
-      <div className="flex h-40 items-end gap-1.5">
-        {data.map((d, i) => (
-          <div key={d.key} className="relative flex h-full flex-1 flex-col justify-end" onPointerEnter={() => setTip(i)} onPointerLeave={() => setTip(null)}>
-            {tip === i && <span className="absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded bg-slate-900 px-1.5 py-0.5 text-[11px] text-white">{d.n}</span>}
-            <div className="rounded-t" style={{ height: `${(d.n / max) * 100}%`, minHeight: d.n ? 2 : 0, background: i === 0 ? GOLD : tip === i ? '#64748b' : SLATE }} />
+    <div className="flex h-full min-h-[220px] flex-col">
+      <div className="flex flex-1 items-end gap-1.5">
+        {data.map((d) => (
+          <div key={d.key} className="flex h-full flex-1 flex-col justify-end" title={`${d.label}: ${d.n} readouts`}>
+            <span className="mb-1 text-center font-mono text-[10px] tabular-nums text-slate-600">{d.n}</span>
+            <div className="rounded-t bg-slate-400 hover:bg-teal-600" style={{ height: `${(d.n / max) * 85}%`, minHeight: d.n ? 2 : 0 }} />
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex gap-1.5">{data.map((d) => <span key={d.key} className="flex-1 text-center font-mono text-[10px] text-slate-500">{d.label}</span>)}</div>
+      <div className="mt-2 flex gap-1.5 border-t border-slate-300 pt-1.5">{data.map((d) => <span key={d.key} className="flex-1 text-center font-mono text-[10px] text-slate-500">{d.label}</span>)}</div>
     </div>
   );
 }
@@ -267,13 +268,16 @@ function Columns({ data }: { data: { key: string; label: string; n: number }[] }
 function DayBars({ days }: { days: { d: string; all: number; fit: number }[] }) {
   const max = Math.max(1, ...days.map((x) => x.all));
   return (
-    <div className="mt-4 flex h-20 items-end gap-1" role="img" aria-label="New U.S. registrations per day, last 14 days">
-      {days.map((x) => (
-        <div key={x.d} title={`${dayLabel(x.d)}: ${x.all} new, ${x.fit} fit`} className="flex h-full flex-1 flex-col justify-end gap-px">
-          <div className="rounded-t-sm" style={{ height: `${((x.all - x.fit) / max) * 100}%`, background: LIGHT }} />
-          <div className={x.all - x.fit ? '' : 'rounded-t-sm'} style={{ height: `${(x.fit / max) * 100}%`, background: GOLD }} />
-        </div>
-      ))}
+    <div className="mt-4 flex flex-1 flex-col">
+      <div className="flex min-h-[110px] flex-1 items-end gap-1" role="img" aria-label="New U.S. registrations per day, last 14 days">
+        {days.map((x) => (
+          <div key={x.d} title={`${dayLabel(x.d)}: ${x.all} new, ${x.fit} fit`} className="flex h-full flex-1 flex-col justify-end gap-px">
+            {x.all - x.fit > 0 && <div className="rounded-t-sm bg-slate-300" style={{ height: `${((x.all - x.fit) / max) * 100}%` }} />}
+            {x.fit > 0 && <div className={`bg-teal-600 ${x.all - x.fit ? '' : 'rounded-t-sm'}`} style={{ height: `${(x.fit / max) * 100}%` }} />}
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex justify-between border-t border-slate-300 pt-1.5 font-mono text-[10px] text-slate-500"><span>{dayLabel(days[0].d).replace(/ \d{4}$/, '')}</span><span>{dayLabel(days[days.length - 1].d).replace(/ \d{4}$/, '')}</span></div>
     </div>
   );
 }
