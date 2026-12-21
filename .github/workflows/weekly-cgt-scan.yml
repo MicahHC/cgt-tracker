@@ -1,10 +1,11 @@
 name: Weekly CGT Scan
 
 on:
-  # Monday 00:00 UTC is Sunday 5:00 p.m. MST / 6:00 p.m. MDT.
-  # ISO week labeling changes at this boundary, so the brief and scan agree.
-  schedule:
-    - cron: '0 0 * * 1'
+  # No schedule since Dec 2026. The weekly registry snapshot now starts from the
+  # cgt-trial-snapshot-weekly-start cron (Mondays 05:00 UTC) on the PFM Trial
+  # Tracker Supabase project. This project's collector cron is paused, so a
+  # scheduled start here only left runs stuck at "running" (e.g. 2026-W51).
+  # Kept for manual runs only.
   workflow_dispatch:
 
 permissions:
